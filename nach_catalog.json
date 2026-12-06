@@ -1,0 +1,93 @@
+[
+  {
+    "id": "nachintro",
+    "sefer": "https://2mishnasaday.com/wp-content/uploads/Nachintro.mp3",
+    "title": "https://2mishnasaday.com/wp-content/uploads/Nachintro.mp3",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Nachintro.mp3"
+  },
+  {
+    "id": "yehoshua",
+    "sefer": "Yehoshua",
+    "title": "Sefer Yehoshua",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Josintro.mp3"
+  },
+  {
+    "id": "shoftim",
+    "sefer": "Shoftim",
+    "title": "Sefer Shoftim",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/shoftim_intro.mp3"
+  },
+  {
+    "id": "shmuel-i",
+    "sefer": "Shmuel I",
+    "title": "Sefer Shemuel 1",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/SamIntro.mp3"
+  },
+  {
+    "id": "shmuel-ii",
+    "sefer": "Shmuel II",
+    "title": "Sefer Shemuel 2",
+    "sefariaRef": "",
+    "mp3Url": "http://www.2mishnasaday.com/wp-content/uploads/Samb11Intro.mp3"
+  },
+  {
+    "id": "melachim-i",
+    "sefer": "Sefer",
+    "title": "Sefer Melachim 1",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Melachim_Intro.mp3"
+  },
+  {
+    "id": "yirmiyahu",
+    "sefer": "Yirmiya",
+    "title": "Sefer Yirmiyahu",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Yirmiyahu-Intro.mp3"
+  },
+  {
+    "id": "yechezkel",
+    "sefer": "Yechezkel",
+    "title": "Sefer Yehezkel",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Yechezkel-Intro.mp3"
+  },
+  {
+    "id": "hoshea",
+    "sefer": "Hoshea",
+    "title": "Sefer Hoshea",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/IntroTreiAsar.mp3"
+  },
+  {
+    "id": "chaggai",
+    "sefer": "Sefer",
+    "title": "Sefer Chaggai",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Chaggai-Intro.mp3"
+  },
+  {
+    "id": "rus",
+    "sefer": "Rus",
+    "title": "Megillat Rus",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/RutIntro.mp3"
+  },
+  {
+    "id": "eicha",
+    "sefer": "Eicha",
+    "title": "Megillat Eicha",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EichaIntro1.mp3"
+  },
+  {
+    "id": "esther",
+    "sefer": "Esther",
+    "title": "Megillat Esther",
+    "sefariaRef": "",
+    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EstherIntro.mp3"
+  }
+]
