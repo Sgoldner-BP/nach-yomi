@@ -1,190 +1,99 @@
 [
   {
-    "id": "introduction-nach-yomi-introduction",
-    "sefer": "Introduction",
+    "id": "nach-nachintro",
+    "sefer": "Nach",
     "title": "Nach Yomi Introduction",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Nachintro.mp3"
   },
   {
-    "id": "yehoshua-nach-yomi-introduction",
+    "id": "yehoshua-josintro",
     "sefer": "Yehoshua",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Josintro.mp3?_=1"
-  },
-  {
-    "id": "yehoshua-nach-yomi-introduction-2",
-    "sefer": "Yehoshua",
-    "title": "Nach Yomi Introduction",
+    "title": "Josintro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Josintro.mp3"
   },
   {
-    "id": "shoftim-nach-yomi-introduction",
+    "id": "shoftim-shoftim-intro",
     "sefer": "Shoftim",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/shoftim_intro.mp3?_=1"
-  },
-  {
-    "id": "shoftim-nach-yomi-introduction-2",
-    "sefer": "Shoftim",
-    "title": "Nach Yomi Introduction",
+    "title": "shoftim intro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/shoftim_intro.mp3"
   },
   {
-    "id": "shmuel-i-nach-yomi-introduction",
+    "id": "shmuel-i-samintro",
     "sefer": "Shmuel I",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/SamIntro.mp3?_=1"
-  },
-  {
-    "id": "shmuel-i-nach-yomi-introduction-2",
-    "sefer": "Shmuel I",
-    "title": "Nach Yomi Introduction",
+    "title": "SamIntro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/SamIntro.mp3"
   },
   {
-    "id": "shmuel-ii-nach-yomi-introduction",
+    "id": "shmuel-ii-samb11intro",
     "sefer": "Shmuel II",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "http://www.2mishnasaday.com/wp-content/uploads/Samb11Intro.mp3?_=1"
-  },
-  {
-    "id": "shmuel-ii-nach-yomi-introduction-2",
-    "sefer": "Shmuel II",
-    "title": "Nach Yomi Introduction",
+    "title": "Samb11Intro",
     "sefariaRef": "",
     "mp3Url": "http://www.2mishnasaday.com/wp-content/uploads/Samb11Intro.mp3"
   },
   {
-    "id": "melachim-i-nach-yomi-introduction",
+    "id": "melachim-i-melachim-intro",
     "sefer": "Melachim I",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Melachim_Intro.mp3?_=1"
-  },
-  {
-    "id": "melachim-i-nach-yomi-introduction-2",
-    "sefer": "Melachim I",
-    "title": "Nach Yomi Introduction",
+    "title": "Melachim Intro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Melachim_Intro.mp3"
   },
   {
-    "id": "yirmiya-nach-yomi-introduction",
+    "id": "yirmiya-yirmiyahu-intro",
     "sefer": "Yirmiya",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Yirmiyahu-Intro.mp3?_=1"
-  },
-  {
-    "id": "yirmiya-nach-yomi-introduction-2",
-    "sefer": "Yirmiya",
-    "title": "Nach Yomi Introduction",
+    "title": "Yirmiyahu Intro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Yirmiyahu-Intro.mp3"
   },
   {
-    "id": "yechezkel-nach-yomi-introduction",
+    "id": "yechezkel-yechezkel-intro",
     "sefer": "Yechezkel",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Yechezkel-Intro.mp3?_=1"
-  },
-  {
-    "id": "yechezkel-nach-yomi-introduction-2",
-    "sefer": "Yechezkel",
-    "title": "Nach Yomi Introduction",
+    "title": "Yechezkel Intro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Yechezkel-Intro.mp3"
   },
   {
-    "id": "hoshea-nach-yomi-introduction",
+    "id": "hoshea-introtreiasar",
     "sefer": "Hoshea",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/IntroTreiAsar.mp3?_=1"
-  },
-  {
-    "id": "hoshea-nach-yomi-introduction-2",
-    "sefer": "Hoshea",
-    "title": "Nach Yomi Introduction",
+    "title": "IntroTreiAsar",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/IntroTreiAsar.mp3"
   },
   {
-    "id": "chaggai-nach-yomi-introduction",
-    "sefer": "Chaggai",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Chaggai-Intro.mp3?_=1"
-  },
-  {
-    "id": "chaggai-nach-yomi-introduction-2",
-    "sefer": "Chaggai",
-    "title": "Nach Yomi Introduction",
+    "id": "nach-chaggai-intro",
+    "sefer": "Nach",
+    "title": "Chaggai Intro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/Chaggai-Intro.mp3"
   },
   {
-    "id": "rus-nach-yomi-introduction",
+    "id": "rus-rutintro",
     "sefer": "Rus",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/RutIntro.mp3?_=1"
-  },
-  {
-    "id": "rus-nach-yomi-introduction-2",
-    "sefer": "Rus",
-    "title": "Nach Yomi Introduction",
+    "title": "RutIntro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/RutIntro.mp3"
   },
   {
-    "id": "eicha-nach-yomi-introduction",
+    "id": "eicha-eichaintro1",
     "sefer": "Eicha",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EichaIntro1.mp3?_=1"
-  },
-  {
-    "id": "eicha-nach-yomi-introduction-2",
-    "sefer": "Eicha",
-    "title": "Nach Yomi Introduction",
+    "title": "EichaIntro1",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EichaIntro1.mp3"
   },
   {
-    "id": "eicha-nach-yomi-introduction-3",
+    "id": "eicha-eichaintro2",
     "sefer": "Eicha",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EichaIntro2.mp3?_=2"
-  },
-  {
-    "id": "eicha-nach-yomi-introduction-4",
-    "sefer": "Eicha",
-    "title": "Nach Yomi Introduction",
+    "title": "EichaIntro2",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EichaIntro2.mp3"
   },
   {
-    "id": "esther-nach-yomi-introduction",
+    "id": "esther-estherintro",
     "sefer": "Esther",
-    "title": "Nach Yomi Introduction",
-    "sefariaRef": "",
-    "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EstherIntro.mp3?_=1"
-  },
-  {
-    "id": "esther-nach-yomi-introduction-2",
-    "sefer": "Esther",
-    "title": "Nach Yomi Introduction",
+    "title": "EstherIntro",
     "sefariaRef": "",
     "mp3Url": "https://2mishnasaday.com/wp-content/uploads/EstherIntro.mp3"
   }
