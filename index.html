@@ -1,0 +1,1747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>2mishnasaday Nach Yomi</title>
+
+  <!-- iOS Home Screen / PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Nach Yomi" />
+  <meta name="theme-color" content="#F4F7FA" />
+
+  <!-- Google Fonts: Newsreader (Editorial Serif), Inter (UI), & Frank Ruhl Libre (Hebrew) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F4F7FA',
+            card: '#FFFFFF',
+            ink: '#122B40',
+            charcoal: '#0B1622',
+            muted: '#536B7E',
+            sand: '#DCE6EE',
+            brand: '#166B9A',
+            brandDark: '#105078',
+            brandSoft: '#EBF4FA',
+            peak: '#E46726',
+            peakDark: '#BD4E18',
+            peakSoft: '#FDF1EB',
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            hebrew: ['"Frank Ruhl Libre"', '"Noto Serif Hebrew"', 'serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: #F4F7FA;
+      color: #122B40;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      overflow: hidden;
+    }
+
+    /* Full dynamic viewport height for iOS Safari */
+    #app {
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* Safe area padding for iPhone notch & home indicator */
+    .pt-safe {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+    }
+    .pb-safe {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    /* Smooth momentum scrolling on iOS */
+    .scroll-touch {
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Custom Range Scrubber (Deep Navy Track & Peak Orange Thumb) */
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #22364A;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #E46726;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Hide scrollbar for horizontal pill bar */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-paper text-ink antialiased selection:bg-sky-100">
+
+  <!-- App Shell: Flex-column 100dvh layout guarantees zero overlap between header, scroll area, audio player, and bottom nav -->
+  <div id="app" class="max-w-md mx-auto w-full flex flex-col relative bg-paper shadow-sm overflow-hidden">
+
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="flex-none z-30 bg-paper/95 backdrop-blur border-b border-sand px-4 pt-safe pb-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h1 class="font-serif text-lg font-semibold tracking-tight text-ink leading-tight truncate">2mishnasaday Nach Yomi</h1>
+          <p id="header-subtitle" class="text-xs text-muted font-medium truncate">Sefer Yehoshua • Up Next</p>
+        </div>
+        <!-- Streak Badge (Peak Orange Accent) -->
+        <div class="flex-none flex items-center gap-1.5 bg-peakSoft border border-orange-200/80 px-2.5 py-1 rounded-full">
+          <span class="text-sm" aria-hidden="true">🔥</span>
+          <span id="streak-count" class="text-xs font-bold text-peak">0 days</span>
+        </div>
+      </div>
+
+      <!-- Overall Progress Bar -->
+      <div class="mt-2.5">
+        <div class="flex justify-between text-[11px] font-medium text-muted mb-1">
+          <span id="overall-progress-label">0 of 11 lessons completed</span>
+          <span id="overall-progress-pct">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-sand rounded-full overflow-hidden">
+          <div id="overall-progress-bar" class="h-full bg-brand rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== DOWNLOAD STATUS BANNER ==================== -->
+    <div id="download-banner" class="hidden flex-none z-20 bg-charcoal text-paper px-4 py-2.5 shadow-md">
+      <div class="flex items-center justify-between gap-2 text-xs font-medium mb-1">
+        <span id="download-banner-text" class="truncate">Keep your screen open while downloading...</span>
+        <span id="download-banner-pct" class="flex-none font-mono">0%</span>
+      </div>
+      <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+        <div id="download-banner-bar" class="h-full bg-brand transition-all duration-200" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MAIN SCROLLABLE CONTENT ==================== -->
+    <main id="main-scroll" class="flex-1 overflow-y-auto overflow-x-hidden scroll-touch px-4 pt-4 pb-10">
+
+      <!-- ==================== TAB 1: TODAY (PLAYER + SEFARIA) ==================== -->
+      <section id="tab-today" class="space-y-4">
+
+        <!-- Lesson Header Card -->
+        <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="today-sefer-badge" class="text-[10px] font-bold uppercase tracking-widest text-brand bg-brandSoft px-2.5 py-0.5 rounded-full">Yehoshua</span>
+                <span id="today-offline-badge" class="hidden text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Offline ✓</span>
+              </div>
+              <h2 id="today-lesson-title" class="font-serif text-2xl font-semibold text-ink mt-1.5 break-words leading-snug">Yehoshua 1:1–9</h2>
+              <p id="today-sefaria-ref" class="text-xs text-muted mt-0.5">Sefaria: Joshua 1:1-9</p>
+            </div>
+
+            <!-- Mark Done Toggle (min 44px tap target) -->
+            <button id="btn-today-complete" onclick="toggleCurrentLessonComplete()" class="flex-none min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors flex items-center gap-1.5">
+              <span id="today-complete-icon">☐</span>
+              <span id="today-complete-label">Mark Done</span>
+            </button>
+          </div>
+
+          <!-- Lesson Quick Actions -->
+          <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-sand/70">
+            <button id="btn-today-download" onclick="downloadCurrentLesson()" class="min-h-[40px] text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 px-3 py-2 rounded-xl transition-colors">
+              ⬇ Download MP3
+            </button>
+            <button onclick="openMp3Modal(state.currentLessonId, false)" class="min-h-[40px] text-xs font-medium text-muted bg-paper hover:bg-sand/60 border border-sand px-3 py-2 rounded-xl transition-colors">
+              🔗 Set / Upload MP3
+            </button>
+            <button onclick="goToNextLesson()" class="ml-auto min-h-[40px] text-xs font-semibold text-brand hover:text-brandDark hover:underline px-2 py-2">
+              Next →
+            </button>
+          </div>
+
+          <!-- Auto-Complete Celebration Banner -->
+          <div id="lesson-complete-banner" class="hidden mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="text-xs text-emerald-900 font-medium">
+              <span class="font-bold">Yasher Koach!</span> Lesson marked complete.
+            </div>
+            <button onclick="goToNextLesson()" class="flex-none min-h-[36px] text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 rounded-lg">
+              Next Lesson →
+            </button>
+          </div>
+        </div>
+
+        <!-- Reader Controls Toolbar -->
+        <div class="bg-card rounded-2xl p-2.5 shadow-sm border border-sand space-y-2">
+          <!-- Row 1: Text & Font Controls -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="toggle-he" type="button" onclick="toggleTextOption('showHebrew')" aria-pressed="true" class="min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold transition-colors flex items-center gap-1"></button>
+              <button id="toggle-en" type="button" onclick="toggleTextOption('showEnglish')" aria-pressed="true" class="min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold transition-colors flex items-center gap-1"></button>
+            </div>
+            <div class="flex items-center gap-1 border-l border-sand pl-2">
+              <button type="button" onclick="adjustFontSize(-2)" class="w-9 h-9 rounded-lg bg-paper hover:bg-sand/70 text-xs font-bold text-ink" aria-label="Decrease font size">A-</button>
+              <button type="button" onclick="adjustFontSize(2)" class="w-9 h-9 rounded-lg bg-paper hover:bg-sand/70 text-xs font-bold text-ink" aria-label="Increase font size">A+</button>
+            </div>
+          </div>
+
+          <!-- Row 2: Horizontally Scrollable Meforshim Pill Bar -->
+          <div id="meforshim-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1.5 border-t border-sand/60">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Subtle Mefaresh Loading Indicator -->
+        <div id="mefaresh-loading" class="hidden flex items-center justify-center gap-2 py-1.5 text-xs text-muted font-medium">
+          <span class="inline-block w-3.5 h-3.5 border-2 border-brand border-t-transparent rounded-full animate-spin"></span>
+          <span id="mefaresh-loading-text">Loading commentary from Sefaria...</span>
+        </div>
+
+        <!-- Sefaria Pesukim & Commentary Container -->
+        <div id="sefaria-container" class="space-y-3">
+          <!-- Populated dynamically from Sefaria API -->
+        </div>
+
+        <!-- Subtle Sponsor Card: Light-Background Logo Version -->
+        <aside aria-label="App Sponsor" class="bg-card border border-sand rounded-2xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-widest text-brand">Supported By</span>
+            <span class="text-[10px] font-medium text-muted">Sponsor</span>
+          </div>
+
+          <!-- ADAPT Light-BG Logo (Two-Tone Mountain Blue + Peak Orange + White Trail + Deep Navy Wordmark) -->
+          <div class="flex items-center gap-2.5">
+            <img src="./logo-light.png" alt="ADAPT Beyond Pain" class="h-7 w-auto hidden" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.add('hidden');" onerror="this.remove();" />
+            <div class="inline-flex items-center gap-2.5" aria-label="ADAPT Beyond Pain">
+              <svg class="w-8 h-7 flex-none" viewBox="0 0 40 36" fill="none" aria-hidden="true">
+                <!-- Left & Right Mountain Body -->
+                <polygon points="20,2 3,34 20,34" fill="#166B9A" />
+                <polygon points="20,2 37,34 20,34" fill="#105078" />
+                <!-- Left & Right Orange Peak with Jagged Snowline -->
+                <polygon points="20,2 12.6,16 15.2,13.6 17.6,16.4 20,13.4" fill="#E46726" />
+                <polygon points="20,2 27.4,16 24.8,13.6 22.4,16.4 20,13.4" fill="#BD4E18" />
+                <!-- Winding White Trail -->
+                <path d="M11 31 L27 27 L14.5 23 L24.5 19.8 L20 18.2 L20 11.2" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-base font-extrabold tracking-[0.12em] text-ink">ADAPT</span>
+                <span class="text-xs font-medium text-muted">Beyond Pain</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-xs text-muted leading-relaxed">
+            Practical resources and guidance for moving past pain and injury.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            <a href="https://adaptbeyondpain.com" target="_blank" rel="noopener noreferrer" class="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand hover:bg-brandDark text-xs font-semibold text-white shadow-xs transition-colors">
+              <span>adaptbeyondpain.com</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <a href="https://www.youtube.com/@adaptbeyondpain" target="_blank" rel="noopener noreferrer" class="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-paper border border-sand hover:border-brand/40 text-xs font-semibold text-ink transition-colors">
+              <svg class="w-3.5 h-3.5 text-peak flex-none" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+              </svg>
+              <span>@adaptbeyondpain</span>
+            </a>
+          </div>
+        </aside>
+
+      </section>
+
+      <!-- ==================== TAB 2: INDEX (SEFER CHECKLIST & BULK DOWNLOADS) ==================== -->
+      <section id="tab-index" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-serif text-2xl font-semibold text-ink">Nach Index</h2>
+          <a href="https://2mishnasaday.com/nach-index/" target="_blank" rel="noopener noreferrer" class="min-h-[40px] flex items-center text-xs font-semibold text-brand hover:underline">
+            2mishnasaday.com ↗
+          </a>
+        </div>
+
+        <div id="index-sefarim-list" class="space-y-4">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: SCHEDULE (CALENDAR & CATALOG MANAGER) ==================== -->
+      <section id="tab-schedule" class="hidden space-y-4">
+        <h2 class="font-serif text-2xl font-semibold text-ink">Daily Schedule & Reminders</h2>
+
+        <!-- Apple Calendar (.ics) Card -->
+        <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-ink">Apple Calendar Daily Reminder</h3>
+            <p class="text-xs text-muted mt-1 leading-relaxed">
+              Add a recurring daily event to your iPhone Calendar with a built-in alert so you never miss your 6–7 minute shiur.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="reminder-time" class="block text-xs font-semibold text-muted mb-1">Daily Time</label>
+              <input id="reminder-time" type="time" value="08:00" onchange="saveReminderSettings()" class="w-full min-h-[44px] rounded-xl border border-sand px-3 py-2 text-sm font-medium bg-paper focus:outline-none focus:ring-2 focus:ring-brand" />
+            </div>
+            <div>
+              <label for="reminder-duration" class="block text-xs font-semibold text-muted mb-1">Duration</label>
+              <select id="reminder-duration" onchange="saveReminderSettings()" class="w-full min-h-[44px] rounded-xl border border-sand px-3 py-2 text-sm font-medium bg-paper focus:outline-none focus:ring-2 focus:ring-brand">
+                <option value="10">10 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="20">20 minutes</option>
+              </select>
+            </div>
+          </div>
+
+          <button onclick="downloadICS()" class="w-full min-h-[48px] bg-brand hover:bg-brandDark text-white font-semibold text-sm py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2">
+            <span>📅</span>
+            <span>Add Daily Event to Apple Calendar (.ics)</span>
+          </button>
+        </div>
+
+        <!-- Catalog Import / Manager Card -->
+        <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-ink">Catalog Manager</h3>
+            <p class="text-xs text-muted mt-1 leading-relaxed">
+              When hosted on GitHub Pages with <code class="bg-paper border border-sand px-1 rounded">nach_catalog.json</code>, your lessons sync automatically—or tap below to refresh manually.
+            </p>
+          </div>
+
+          <button onclick="syncCatalogFromHost(false)" class="w-full min-h-[44px] bg-brandSoft hover:bg-sky-100/80 text-brand font-semibold text-xs py-2.5 rounded-xl border border-sky-200/80 transition-colors">
+            🔄 Sync Lessons from GitHub (nach_catalog.json)
+          </button>
+
+          <div class="border-t border-sand/70 pt-3 space-y-2">
+            <p class="text-xs text-muted">Or paste a JSON catalog manually:</p>
+            <textarea id="json-import-input" rows="4" placeholder='[{"id":"yehoshua-1-1-9","sefer":"Yehoshua","title":"Yehoshua 1:1–9","sefariaRef":"Joshua 1:1-9","mp3Url":"https://..."}]' class="w-full rounded-xl border border-sand p-3 text-xs font-mono bg-paper focus:outline-none focus:ring-2 focus:ring-brand"></textarea>
+
+            <div id="json-import-error" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-2.5"></div>
+
+            <div class="flex gap-2">
+              <button onclick="importJsonCatalog()" class="flex-1 min-h-[44px] bg-charcoal hover:bg-slate-800 text-paper font-semibold text-xs py-2.5 rounded-xl transition-colors">
+                Import JSON Catalog
+              </button>
+              <button onclick="resetDefaultCatalog()" class="min-h-[44px] px-3.5 py-2.5 rounded-xl border border-sand text-xs font-semibold text-muted hover:bg-paper transition-colors">
+                Reset Default
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- iPhone Home Screen Tip -->
+        <div class="bg-brandSoft/80 border border-sky-200/70 rounded-2xl p-4 text-xs text-ink space-y-1">
+          <p class="font-bold text-brand">Add to iPhone Home Screen</p>
+          <p class="text-muted leading-relaxed">
+            In Safari on your iPhone, tap the <strong>Share</strong> icon and select <strong>Add to Home Screen</strong>. This app will launch full-screen with your progress saved locally.
+          </p>
+        </div>
+
+        <!-- Sponsor / Footer Card: Dark-Background Logo Version (Deep Navy #0B1622) -->
+        <aside aria-label="Sponsored by ADAPT Beyond Pain" class="bg-charcoal text-white rounded-2xl p-5 shadow-sm space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-widest text-peak">Brought to You By</span>
+          </div>
+
+          <!-- ADAPT Dark-BG Logo (White/Ice Mountain + Peak Orange + Mountain Blue Trail + White Wordmark) -->
+          <div class="flex items-center gap-2.5">
+            <img src="./logo-dark.png" alt="ADAPT Beyond Pain" class="h-7 w-auto hidden" onload="this.classList.remove('hidden'); this.nextElementSibling.classList.add('hidden');" onerror="this.remove();" />
+            <div class="inline-flex items-center gap-2.5" aria-label="ADAPT Beyond Pain">
+              <svg class="w-8 h-7 flex-none" viewBox="0 0 40 36" fill="none" aria-hidden="true">
+                <!-- Left White & Right Ice-Blue Mountain Body -->
+                <polygon points="20,2 3,34 20,34" fill="#FFFFFF" />
+                <polygon points="20,2 37,34 20,34" fill="#D9E7F2" />
+                <!-- Left & Right Orange Peak with Jagged Snowline -->
+                <polygon points="20,2 12.6,16 15.2,13.6 17.6,16.4 20,13.4" fill="#E46726" />
+                <polygon points="20,2 27.4,16 24.8,13.6 22.4,16.4 20,13.4" fill="#BD4E18" />
+                <!-- Winding Mountain Blue Trail -->
+                <path d="M11 31 L27 27 L14.5 23 L24.5 19.8 L20 18.2 L20 11.2" stroke="#166B9A" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <div class="flex items-baseline gap-2">
+                <span class="text-base font-extrabold tracking-[0.12em] text-white">ADAPT</span>
+                <span class="text-xs font-medium text-[#9DB5C6]">Adapt beyond pain</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-xs text-[#9DB5C6] leading-relaxed">
+            Practical resources and guidance for moving past pain and injury.
+          </p>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+            <a href="https://adaptbeyondpain.com" target="_blank" rel="noopener noreferrer" class="min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand hover:bg-brandDark text-xs font-semibold text-white transition-colors">
+              <span>Website ↗</span>
+            </a>
+            <a href="https://www.youtube.com/@adaptbeyondpain" target="_blank" rel="noopener noreferrer" class="min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors">
+              <svg class="w-3.5 h-3.5 text-peak flex-none" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+              </svg>
+              <span>YouTube ↗</span>
+            </a>
+          </div>
+        </aside>
+      </section>
+
+    </main>
+
+    <!-- ==================== STICKY AUDIO PLAYER (DEEP NAVY + MOUNTAIN BLUE + PEAK ORANGE) ==================== -->
+    <div id="sticky-player" class="flex-none z-30 bg-charcoal text-white border-t border-white/10 px-4 pt-3 pb-3 shadow-[0_-4px_16px_rgba(11,22,34,0.28)]">
+      <!-- No-MP3 Fallback Bar -->
+      <div id="player-no-mp3" class="hidden flex items-center justify-between gap-2 py-1">
+        <div class="text-xs text-[#9DB5C6]">
+          <span class="font-semibold text-white">No MP3 linked yet.</span>
+          <a href="https://2mishnasaday.com/nach-index/" target="_blank" rel="noopener noreferrer" class="text-sky-300 underline ml-1">Open site ↗</a>
+        </div>
+        <button onclick="openMp3Modal(state.currentLessonId, false)" class="min-h-[40px] text-xs font-semibold bg-brand hover:bg-brandDark text-white px-3.5 py-2 rounded-xl">
+          Add MP3 URL
+        </button>
+      </div>
+
+      <!-- Active Audio Controls -->
+      <div id="player-controls-wrap">
+        <!-- Scrubber & Time -->
+        <div class="flex items-center gap-2.5 mb-2">
+          <span id="audio-current-time" class="text-[11px] font-mono text-slate-400 w-9 text-right">0:00</span>
+          <input id="audio-scrubber" type="range" min="0" max="100" value="0" step="0.1" class="scrubber flex-1" aria-label="Audio progress" />
+          <span id="audio-duration" class="text-[11px] font-mono text-slate-400 w-9">0:00</span>
+        </div>
+
+        <!-- Transport Buttons -->
+        <div class="flex items-center justify-between">
+          <!-- Playback Speed -->
+          <button id="btn-speed" onclick="cyclePlaybackSpeed()" class="min-w-[48px] min-h-[40px] px-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-bold text-paper transition-colors" aria-label="Playback speed">
+            1x
+          </button>
+
+          <!-- Center Controls: -15s, Play/Pause, +15s -->
+          <div class="flex items-center gap-3">
+            <button onclick="skipAudio(-15)" class="min-w-[44px] min-h-[44px] px-2 rounded-full text-slate-300 hover:bg-white/10 text-xs font-bold flex items-center justify-center" aria-label="Rewind 15 seconds">
+              ↺ 15s
+            </button>
+
+            <button id="btn-play-pause" onclick="togglePlayPause()" class="w-12 h-12 rounded-full bg-brand hover:bg-brandDark text-white flex items-center justify-center shadow-md transition-transform active:scale-95" aria-label="Play or Pause">
+              <span id="play-pause-icon" class="text-base leading-none ml-0.5">▶</span>
+            </button>
+
+            <button onclick="skipAudio(15)" class="min-w-[44px] min-h-[44px] px-2 rounded-full text-slate-300 hover:bg-white/10 text-xs font-bold flex items-center justify-center" aria-label="Forward 15 seconds">
+              15s ↻
+            </button>
+          </div>
+
+          <!-- Source Status Indicator -->
+          <div id="player-source-label" class="w-14 text-right text-[10px] font-semibold text-slate-400">
+            Stream
+          </div>
+        </div>
+      </div>
+
+      <audio id="audio-el" preload="metadata"></audio>
+    </div>
+
+    <!-- ==================== BOTTOM TAB BAR (SAFE-AREA AWARE) ==================== -->
+    <nav class="flex-none z-40 bg-card/95 backdrop-blur-md border-t border-sand px-2 pt-1.5 pb-safe">
+      <div class="grid grid-cols-3 gap-1">
+        <button id="nav-today" onclick="switchTab('today')" class="min-h-[48px] flex flex-col items-center justify-center py-1 rounded-xl text-brand font-semibold">
+          <span class="text-lg leading-none">📖</span>
+          <span class="text-[11px] mt-1">Today</span>
+        </button>
+        <button id="nav-index" onclick="switchTab('index')" class="min-h-[48px] flex flex-col items-center justify-center py-1 rounded-xl text-muted font-medium">
+          <span class="text-lg leading-none">📑</span>
+          <span class="text-[11px] mt-1">Index</span>
+        </button>
+        <button id="nav-schedule" onclick="switchTab('schedule')" class="min-h-[48px] flex flex-col items-center justify-center py-1 rounded-xl text-muted font-medium">
+          <span class="text-lg leading-none">🗓️</span>
+          <span class="text-[11px] mt-1">Schedule</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ==================== MODAL: EDIT MP3 URL / LOCAL UPLOAD ==================== -->
+    <div id="mp3-modal" class="hidden fixed inset-0 z-50 bg-charcoal/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+      <div class="bg-card w-full max-w-md rounded-2xl p-5 shadow-xl border border-sand space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 id="mp3-modal-title" class="font-serif text-lg font-semibold text-ink">Audio Source</h3>
+          <button onclick="closeMp3Modal()" class="w-10 h-10 flex items-center justify-center text-muted hover:text-ink text-lg font-bold rounded-full" aria-label="Close modal">✕</button>
+        </div>
+
+        <div id="mp3-cors-notice" class="hidden bg-peakSoft border border-orange-200 rounded-xl p-3 text-xs text-ink leading-relaxed">
+          <strong class="text-peak">Offline download blocked by server (CORS):</strong> Direct streaming still works normally when online. To save this lesson for offline listening, upload a local MP3 file below.
+        </div>
+
+        <div class="space-y-2">
+          <label for="mp3-url-input" class="block text-xs font-semibold text-muted">MP3 Stream URL (from 2mishnasaday.com)</label>
+          <input id="mp3-url-input" type="url" placeholder="https://2mishnasaday.com/wp-content/uploads/..." class="w-full min-h-[44px] rounded-xl border border-sand px-3 py-2.5 text-xs bg-paper focus:outline-none focus:ring-2 focus:ring-brand" />
+          <div class="flex justify-between items-center pt-1">
+            <a href="https://2mishnasaday.com/nach-index/" target="_blank" rel="noopener noreferrer" class="text-xs text-brand font-semibold hover:underline">Find on 2mishnasaday.com ↗</a>
+            <button onclick="saveMp3UrlFromModal()" class="min-h-[40px] bg-brand text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-brandDark">
+              Save URL
+            </button>
+          </div>
+        </div>
+
+        <div class="border-t border-sand pt-3 space-y-2">
+          <label for="local-mp3-file" class="block text-xs font-semibold text-muted">Or Save Local MP3 File Offline (IndexedDB)</label>
+          <input id="local-mp3-file" type="file" accept="audio/*" onchange="handleLocalMp3Upload(event)" class="block w-full text-xs text-muted file:mr-3 file:py-2.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brandSoft file:text-brand hover:file:bg-sky-100" />
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-charcoal text-paper text-xs font-medium px-4 py-2.5 rounded-full shadow-lg max-w-[90%] text-center">
+    </div>
+
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. DEFAULT CATALOG & STATE MANAGEMENT (localStorage)
+     *************************************************************************/
+    const STORAGE_KEY = 'nachYomiState_v1';
+
+    const MEFORSHIM_CONFIG = [
+      {
+        key: 'rashi',
+        label: 'Rashi',
+        prefix: 'Rashi on ',
+        pillActive: 'bg-amber-700 text-white border-amber-700',
+        badgeClass: 'bg-amber-100 text-amber-900 border-amber-200',
+        boxClass: 'bg-amber-50/50 border-amber-200/70'
+      },
+      {
+        key: 'radak',
+        label: 'Radak',
+        prefix: 'Radak on ',
+        pillActive: 'bg-emerald-700 text-white border-emerald-700',
+        badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-200',
+        boxClass: 'bg-emerald-50/50 border-emerald-200/70'
+      },
+      {
+        key: 'metzudatDavid',
+        label: 'Metzudat David',
+        prefix: 'Metzudat David on ',
+        pillActive: 'bg-sky-700 text-white border-sky-700',
+        badgeClass: 'bg-sky-100 text-sky-900 border-sky-200',
+        boxClass: 'bg-sky-50/50 border-sky-200/70'
+      },
+      {
+        key: 'metzudatZion',
+        label: 'Metzudat Zion',
+        prefix: 'Metzudat Zion on ',
+        pillActive: 'bg-purple-700 text-white border-purple-700',
+        badgeClass: 'bg-purple-100 text-purple-900 border-purple-200',
+        boxClass: 'bg-purple-50/50 border-purple-200/70'
+      },
+      {
+        key: 'malbim',
+        label: 'Malbim',
+        prefix: 'Malbim on ',
+        pillActive: 'bg-rose-700 text-white border-rose-700',
+        badgeClass: 'bg-rose-100 text-rose-900 border-rose-200',
+        boxClass: 'bg-rose-50/50 border-rose-200/70'
+      }
+    ];
+
+    const DEFAULT_CATALOG = [
+      { id: 'yehoshua-1-1-9', sefer: 'Yehoshua', title: 'Yehoshua 1:1–9', sefariaRef: 'Joshua 1:1-9', mp3Url: '' },
+      { id: 'yehoshua-1-10-18', sefer: 'Yehoshua', title: 'Yehoshua 1:10–18', sefariaRef: 'Joshua 1:10-18', mp3Url: '' },
+      { id: 'yehoshua-2-1-11', sefer: 'Yehoshua', title: 'Yehoshua 2:1–11', sefariaRef: 'Joshua 2:1-11', mp3Url: '' },
+      { id: 'yehoshua-2-12-24', sefer: 'Yehoshua', title: 'Yehoshua 2:12–24', sefariaRef: 'Joshua 2:12-24', mp3Url: '' },
+      { id: 'yehoshua-3-1-17', sefer: 'Yehoshua', title: 'Yehoshua 3:1–17', sefariaRef: 'Joshua 3:1-17', mp3Url: '' },
+      { id: 'yehoshua-4-1-14', sefer: 'Yehoshua', title: 'Yehoshua 4:1–14', sefariaRef: 'Joshua 4:1-14', mp3Url: '' },
+      { id: 'yehoshua-4-15-24', sefer: 'Yehoshua', title: 'Yehoshua 4:15–24', sefariaRef: 'Joshua 4:15-24', mp3Url: '' },
+      { id: 'shoftim-1-1-15', sefer: 'Shoftim', title: 'Shoftim 1:1–15', sefariaRef: 'Judges 1:1-15', mp3Url: '' },
+      { id: 'shoftim-1-16-36', sefer: 'Shoftim', title: 'Shoftim 1:16–36', sefariaRef: 'Judges 1:16-36', mp3Url: '' },
+      { id: 'shmuel1-1-1-18', sefer: 'Shmuel I', title: 'Shmuel I 1:1–18', sefariaRef: 'I Samuel 1:1-18', mp3Url: '' },
+      { id: 'melachim1-1-1-14', sefer: 'Melachim I', title: 'Melachim I 1:1–14', sefariaRef: 'I Kings 1:1-14', mp3Url: '' }
+    ];
+
+    let state = loadState();
+    let offlineIds = new Set();
+    let currentBlobUrl = null;
+    let activeTab = 'today';
+    let modalLessonId = null;
+    const PLAYBACK_SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+    let speedIndex = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const catalog = Array.isArray(parsed.catalog) && parsed.catalog.length ? parsed.catalog : [...DEFAULT_CATALOG];
+          const validCurrent = catalog.some(l => l.id === parsed.currentLessonId) ? parsed.currentLessonId : catalog[0].id;
+          const savedSettings = parsed.settings || {};
+          let enabledMeforshim = Array.isArray(savedSettings.enabledMeforshim)
+            ? savedSettings.enabledMeforshim
+            : (savedSettings.showRashi ? ['rashi'] : []);
+
+          return {
+            catalog,
+            completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
+            currentLessonId: validCurrent,
+            streak: parsed.streak || { count: 0, lastDate: null },
+            settings: {
+              showHebrew: savedSettings.showHebrew !== undefined ? !!savedSettings.showHebrew : true,
+              showEnglish: savedSettings.showEnglish !== undefined ? !!savedSettings.showEnglish : true,
+              enabledMeforshim,
+              fontSize: savedSettings.fontSize || 21,
+              reminderTime: savedSettings.reminderTime || '08:00',
+              reminderDuration: savedSettings.reminderDuration || 10
+            }
+          };
+        }
+      } catch (e) {
+        console.warn('Could not load state from localStorage:', e);
+      }
+      return {
+        catalog: [...DEFAULT_CATALOG],
+        completedIds: [],
+        currentLessonId: DEFAULT_CATALOG[0].id,
+        streak: { count: 0, lastDate: null },
+        settings: {
+          showHebrew: true,
+          showEnglish: true,
+          enabledMeforshim: [],
+          fontSize: 21,
+          reminderTime: '08:00',
+          reminderDuration: 10
+        }
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    function getCurrentLesson() {
+      return state.catalog.find(l => l.id === state.currentLessonId) || state.catalog[0];
+    }
+
+    function showToast(msg, duration = 3000) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), duration);
+    }
+
+    function normalizeCatalogItems(parsed) {
+      return parsed.map((item, i) => ({
+        id: item.id || `lesson-${i + 1}`,
+        sefer: item.sefer || (item.title ? String(item.title).split(' ')[0] : 'Nach'),
+        title: item.title || `Lesson ${i + 1}`,
+        sefariaRef: item.sefariaRef || '',
+        mp3Url: item.mp3Url || ''
+      }));
+    }
+
+    async function syncCatalogFromHost(silent = true) {
+      try {
+        const res = await fetch('./nach_catalog.json', { cache: 'no-cache' });
+        if (!res.ok) {
+          if (!silent) showToast('No nach_catalog.json found next to this app yet.');
+          return false;
+        }
+        const parsed = await res.json();
+        if (!Array.isArray(parsed) || !parsed.length) {
+          if (!silent) showToast('nach_catalog.json is empty.');
+          return false;
+        }
+
+        const remoteCatalog = normalizeCatalogItems(parsed);
+        const currentHasMp3 = state.catalog.some(l => l.mp3Url);
+
+        // Preserve any custom MP3 URLs manually edited by the user
+        const manualMp3Map = new Map(state.catalog.filter(l => l.mp3Url).map(l => [l.id, l.mp3Url]));
+        const merged = remoteCatalog.map(item => ({
+          ...item,
+          mp3Url: item.mp3Url || manualMp3Map.get(item.id) || ''
+        }));
+
+        if (!silent || !currentHasMp3 || merged.length !== state.catalog.length) {
+          state.catalog = merged;
+          if (!state.catalog.some(l => l.id === state.currentLessonId)) {
+            state.currentLessonId = state.catalog[0].id;
+          }
+          saveState();
+          renderAll();
+          loadCurrentLessonText();
+          loadAudioForCurrentLesson();
+          showToast(`Synced ${merged.length} lessons from GitHub ✓`);
+        }
+        return true;
+      } catch (e) {
+        if (!silent) showToast('Could not load nach_catalog.json.');
+        return false;
+      }
+    }
+
+    /*************************************************************************
+     * 2. INDEXEDDB OFFLINE AUDIO STORAGE
+     *************************************************************************/
+    const DB_NAME = 'NachYomiAudioDB';
+    const STORE_NAME = 'audioBlobs';
+    let db = null;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          return reject(new Error('IndexedDB not supported'));
+        }
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'lessonId' });
+          }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function saveAudioBlob(lessonId, blob) {
+      return new Promise((resolve, reject) => {
+        if (!db) return reject(new Error('Database not initialized'));
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ lessonId, blob, savedAt: Date.now() });
+        tx.oncomplete = () => {
+          offlineIds.add(lessonId);
+          resolve();
+        };
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function getAudioBlob(lessonId) {
+      return new Promise((resolve) => {
+        if (!db) return resolve(null);
+        try {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(lessonId);
+          req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    function refreshOfflineIds() {
+      return new Promise((resolve) => {
+        if (!db) return resolve();
+        try {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).getAllKeys();
+          req.onsuccess = () => {
+            offlineIds = new Set(req.result || []);
+            resolve();
+          };
+          req.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    async function downloadLessonAudio(lesson, showCorsModalOnFail = true, bulkContext = null) {
+      if (!lesson) return false;
+      if (!lesson.mp3Url) {
+        if (showCorsModalOnFail) {
+          showToast('Add an MP3 URL first to download.');
+          openMp3Modal(lesson.id, false);
+        }
+        return false;
+      }
+
+      const banner = document.getElementById('download-banner');
+      const bannerText = document.getElementById('download-banner-text');
+      const bannerPct = document.getElementById('download-banner-pct');
+      const bannerBar = document.getElementById('download-banner-bar');
+
+      const prefix = bulkContext ? `(${bulkContext.current}/${bulkContext.total}) ` : '';
+      banner.classList.remove('hidden');
+      bannerText.textContent = `${prefix}Downloading ${lesson.title}... Keep your screen open while downloading.`;
+      bannerPct.textContent = '10%';
+      bannerBar.style.width = '10%';
+
+      try {
+        const response = await fetch(lesson.mp3Url, { mode: 'cors' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const contentLength = +response.headers.get('Content-Length') || 0;
+        const reader = response.body ? response.body.getReader() : null;
+        let blob;
+
+        if (reader && contentLength) {
+          const chunks = [];
+          let received = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            const pct = Math.min(99, Math.round((received / contentLength) * 100));
+            bannerPct.textContent = `${pct}%`;
+            bannerBar.style.width = `${pct}%`;
+          }
+          blob = new Blob(chunks, { type: 'audio/mpeg' });
+        } else {
+          bannerPct.textContent = '50%';
+          bannerBar.style.width = '50%';
+          blob = await response.blob();
+        }
+
+        await saveAudioBlob(lesson.id, blob);
+        bannerPct.textContent = '100%';
+        bannerBar.style.width = '100%';
+
+        if (!bulkContext) {
+          setTimeout(() => banner.classList.add('hidden'), 800);
+          showToast(`${lesson.title} saved offline ✓`);
+        }
+
+        renderAll();
+        if (lesson.id === state.currentLessonId) {
+          loadAudioForCurrentLesson();
+        }
+        return true;
+      } catch (err) {
+        if (!bulkContext) {
+          banner.classList.add('hidden');
+        }
+        console.warn('Download failed (likely CORS):', err);
+        if (showCorsModalOnFail) {
+          openMp3Modal(lesson.id, true);
+        }
+        return false;
+      }
+    }
+
+    async function downloadCurrentLesson() {
+      const lesson = getCurrentLesson();
+      await downloadLessonAudio(lesson, true);
+    }
+
+    async function downloadLessonById(lessonId) {
+      const lesson = state.catalog.find(l => l.id === lessonId);
+      if (lesson) await downloadLessonAudio(lesson, true);
+    }
+
+    async function downloadAllInSefer(seferName) {
+      const lessons = state.catalog.filter(l => l.sefer === seferName && !offlineIds.has(l.id));
+      if (!lessons.length) {
+        showToast(`All lessons in ${seferName} are already offline.`);
+        return;
+      }
+      const withUrls = lessons.filter(l => l.mp3Url);
+      if (!withUrls.length) {
+        showToast(`No MP3 URLs set for ${seferName} yet.`);
+        return;
+      }
+
+      let successCount = 0;
+      let corsFailed = false;
+      for (let i = 0; i < withUrls.length; i++) {
+        const ok = await downloadLessonAudio(withUrls[i], false, { current: i + 1, total: withUrls.length });
+        if (ok) successCount++;
+        else corsFailed = true;
+      }
+
+      document.getElementById('download-banner').classList.add('hidden');
+
+      if (corsFailed && successCount === 0) {
+        showToast('Server blocked bulk download (CORS). Streaming still works, or upload MP3s individually.', 4500);
+      } else {
+        showToast(`Downloaded ${successCount} of ${withUrls.length} lessons in ${seferName}.`);
+      }
+    }
+
+    /*************************************************************************
+     * 3. LIVE SEFARIA v3 API READER (WITH v2 FALLBACK + PRIMARY MEFORSHIM)
+     *************************************************************************/
+    const sefariaCache = {};
+    const htmlDecoder = document.createElement('textarea');
+
+    function cleanSefariaText(str) {
+      if (!str) return '';
+      const stripped = String(str).replace(/<[^>]*>?/gm, '');
+      htmlDecoder.innerHTML = stripped;
+      return htmlDecoder.value.replace(/\s+/g, ' ').trim();
+    }
+
+    function flattenTextField(val) {
+      if (!val) return [];
+      if (typeof val === 'string') return [val];
+      if (Array.isArray(val)) return val.flat(Infinity);
+      return [];
+    }
+
+    function extractStartVerse(sefariaRef) {
+      const match = sefariaRef.match(/:(\d+)/);
+      return match ? parseInt(match[1], 10) : 1;
+    }
+
+    async function fetchMainTextWithFallback(sefariaRef) {
+      const startVerse = extractStartVerse(sefariaRef);
+      let heArr = [];
+      let enArr = [];
+
+      try {
+        const v3Url = `https://www.sefaria.org/api/v3/texts/${encodeURIComponent(sefariaRef)}?version=hebrew&version=english&return_format=text_only`;
+        const res = await fetch(v3Url);
+        if (res.ok) {
+          const data = await res.json();
+          const versions = Array.isArray(data.versions) ? data.versions : [];
+          const heVer = versions.find(v => v.language === 'he');
+          const enVer = versions.find(v => v.language === 'en');
+          heArr = flattenTextField(heVer?.text);
+          enArr = flattenTextField(enVer?.text);
+        }
+      } catch (e) {
+        console.warn('Sefaria v3 failed, falling back to v2:', e);
+      }
+
+      if (!heArr.length || !enArr.length) {
+        try {
+          const v2Url = `https://www.sefaria.org/api/texts/${encodeURIComponent(sefariaRef)}?context=0`;
+          const v2Res = await fetch(v2Url);
+          if (v2Res.ok) {
+            const v2Data = await v2Res.json();
+            if (!heArr.length) heArr = flattenTextField(v2Data.he);
+            if (!enArr.length) enArr = flattenTextField(v2Data.text);
+          }
+        } catch (e) {
+          console.warn('Sefaria v2 fallback failed:', e);
+        }
+      }
+
+      if (!heArr.length && !enArr.length) {
+        throw new Error('No text returned from Sefaria');
+      }
+
+      const len = Math.max(heArr.length, enArr.length);
+      return Array.from({ length: len }, (_, idx) => ({
+        verse: startVerse + idx,
+        hebrew: cleanSefariaText(heArr[idx] || ''),
+        english: cleanSefariaText(enArr[idx] || '')
+      }));
+    }
+
+    function normalizeCommentaryByVerse(rawHe, rawEn, verseCount) {
+      const normalizeSide = (raw) => {
+        if (!raw) return Array.from({ length: verseCount }, () => []);
+        if (typeof raw === 'string') {
+          const arr = Array.from({ length: verseCount }, () => []);
+          const cleaned = cleanSefariaText(raw);
+          if (cleaned) arr[0] = [cleaned];
+          return arr;
+        }
+        if (Array.isArray(raw)) {
+          if (verseCount === 1 && !Array.isArray(raw[0])) {
+            return [raw.map(cleanSefariaText).filter(Boolean)];
+          }
+          return Array.from({ length: verseCount }, (_, idx) => {
+            const cell = raw[idx];
+            return flattenTextField(cell).map(cleanSefariaText).filter(Boolean);
+          });
+        }
+        return Array.from({ length: verseCount }, () => []);
+      };
+
+      const hePerVerse = normalizeSide(rawHe);
+      const enPerVerse = normalizeSide(rawEn);
+      return Array.from({ length: verseCount }, (_, idx) => ({
+        he: hePerVerse[idx] || [],
+        en: enPerVerse[idx] || []
+      }));
+    }
+
+    async function fetchMefareshWithFallback(mefaresh, sefariaRef, verseCount) {
+      const fullRef = `${mefaresh.prefix}${sefariaRef}`;
+      let rawHe = null;
+      let rawEn = null;
+
+      const hasContent = (val) => flattenTextField(val).some(s => cleanSefariaText(s).length > 0);
+
+      try {
+        const v3Url = `https://www.sefaria.org/api/v3/texts/${encodeURIComponent(fullRef)}?version=hebrew&version=english&return_format=text_only`;
+        const res = await fetch(v3Url);
+        if (res.ok) {
+          const data = await res.json();
+          const versions = Array.isArray(data.versions) ? data.versions : [];
+          const heVer = versions.find(v => v.language === 'he');
+          const enVer = versions.find(v => v.language === 'en');
+          if (heVer && hasContent(heVer.text)) rawHe = heVer.text;
+          if (enVer && hasContent(enVer.text)) rawEn = enVer.text;
+        }
+      } catch (e) {
+        console.warn(`${mefaresh.label} v3 failed, trying v2:`, e);
+      }
+
+      if (!rawHe || !rawEn) {
+        try {
+          const v2Url = `https://www.sefaria.org/api/texts/${encodeURIComponent(fullRef)}?context=0`;
+          const res = await fetch(v2Url);
+          if (res.ok) {
+            const data = await res.json();
+            if (!rawHe && hasContent(data.he)) rawHe = data.he;
+            if (!rawEn && hasContent(data.text)) rawEn = data.text;
+          }
+        } catch (e) {
+          console.warn(`${mefaresh.label} v2 failed:`, e);
+        }
+      }
+
+      const normalized = normalizeCommentaryByVerse(rawHe, rawEn, verseCount);
+      const hasAny = normalized.some(v => v.he.length > 0 || v.en.length > 0);
+      return { byVerse: normalized, hasAny };
+    }
+
+    async function loadCurrentLessonText(forceRenderOnly = false) {
+      const lesson = getCurrentLesson();
+      const container = document.getElementById('sefaria-container');
+      const loadingBar = document.getElementById('mefaresh-loading');
+
+      if (!lesson || !lesson.sefariaRef) {
+        container.innerHTML = `<div class="bg-card rounded-2xl p-5 border border-sand text-xs text-muted text-center">No Sefaria reference linked for this lesson.</div>`;
+        return;
+      }
+
+      const ref = lesson.sefariaRef;
+
+      if (!sefariaCache[ref]) {
+        container.innerHTML = `
+          <div class="bg-card rounded-2xl p-6 border border-sand text-center space-y-2">
+            <div class="inline-block w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin"></div>
+            <p class="text-xs text-muted font-medium">Loading ${ref} from Sefaria...</p>
+          </div>
+        `;
+        try {
+          sefariaCache[ref] = await fetchMainTextWithFallback(ref);
+        } catch (err) {
+          container.innerHTML = `
+            <div class="bg-card rounded-2xl p-5 border border-sand text-center space-y-2">
+              <p class="text-sm font-semibold text-ink">Couldn't load text from Sefaria</p>
+              <p class="text-xs text-muted">Check your internet connection or tap retry.</p>
+              <button onclick="loadCurrentLessonText()" class="mt-2 min-h-[40px] px-4 py-2 bg-brand text-white text-xs font-semibold rounded-xl">Retry</button>
+            </div>
+          `;
+          return;
+        }
+      }
+
+      const pesukim = sefariaCache[ref];
+      const enabledKeys = state.settings.enabledMeforshim || [];
+
+      renderPesukim(ref, pesukim);
+
+      if (forceRenderOnly) return;
+
+      const missingMeforshim = enabledKeys
+        .map(k => MEFORSHIM_CONFIG.find(m => m.key === k))
+        .filter(m => m && !sefariaCache[`${m.key}::${ref}`]);
+
+      if (missingMeforshim.length > 0) {
+        const names = missingMeforshim.map(m => m.label).join(', ');
+        document.getElementById('mefaresh-loading-text').textContent = `Loading ${names} from Sefaria...`;
+        loadingBar.classList.remove('hidden');
+
+        await Promise.all(
+          missingMeforshim.map(async (m) => {
+            const result = await fetchMefareshWithFallback(m, ref, pesukim.length);
+            sefariaCache[`${m.key}::${ref}`] = result;
+          })
+        );
+
+        loadingBar.classList.add('hidden');
+        if (getCurrentLesson()?.sefariaRef === ref) {
+          renderPesukim(ref, pesukim);
+        }
+      }
+    }
+
+    function renderPesukim(ref, pesukim) {
+      const container = document.getElementById('sefaria-container');
+      const { showHebrew, showEnglish, fontSize } = state.settings;
+      const enabledKeys = state.settings.enabledMeforshim || [];
+
+      if (!pesukim || !pesukim.length) {
+        container.innerHTML = `<div class="bg-card rounded-2xl p-5 border border-sand text-xs text-muted text-center">No text found for this reference.</div>`;
+        return;
+      }
+
+      const activeMeforshim = enabledKeys
+        .map(k => MEFORSHIM_CONFIG.find(m => m.key === k))
+        .filter(Boolean);
+
+      const emptyNotices = activeMeforshim
+        .filter(m => {
+          const cached = sefariaCache[`${m.key}::${ref}`];
+          return cached && !cached.hasAny;
+        })
+        .map(m => `
+          <div class="bg-card border border-sand rounded-xl px-3.5 py-2 text-xs text-muted text-center">
+            No <strong>${m.label}</strong> available for this segment.
+          </div>
+        `)
+        .join('');
+
+      const cardsHtml = pesukim.map((p, idx) => {
+        const commentaryBlocks = activeMeforshim.map(m => {
+          const cached = sefariaCache[`${m.key}::${ref}`];
+          if (!cached || !cached.hasAny) return '';
+          const verseData = cached.byVerse[idx];
+          if (!verseData) return '';
+
+          const heComments = verseData.he || [];
+          const enComments = showEnglish ? (verseData.en || []) : [];
+          if (!heComments.length && !enComments.length) return '';
+
+          return `
+            <div class="mt-2.5 rounded-xl border p-3 space-y-2 ${m.boxClass}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${m.badgeClass}">
+                  ${m.label}
+                </span>
+                ${showEnglish && heComments.length > 0 && enComments.length === 0
+                  ? `<span class="text-[10px] text-muted italic">Hebrew only on Sefaria</span>`
+                  : ''}
+              </div>
+              ${heComments.map(c => `
+                <p dir="rtl" class="font-hebrew text-ink text-right leading-relaxed break-words" style="font-size: ${Math.max(15, fontSize - 3)}px;">
+                  ${c}
+                </p>
+              `).join('')}
+              ${enComments.map(c => `
+                <p dir="ltr" class="text-ink/85 leading-relaxed break-words border-t border-sand/80 pt-1.5" style="font-size: ${Math.max(13, fontSize - 6)}px;">
+                  ${c}
+                </p>
+              `).join('')}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <article class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-2.5 overflow-hidden">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-brand bg-brandSoft px-2 py-0.5 rounded-md">Pasuk ${p.verse}</span>
+            </div>
+            ${showHebrew && p.hebrew ? `
+              <p dir="rtl" class="font-hebrew text-ink leading-relaxed text-right break-words" style="font-size: ${fontSize}px;">
+                ${p.hebrew}
+              </p>
+            ` : ''}
+            ${showEnglish && p.english ? `
+              <p dir="ltr" class="text-ink/85 leading-relaxed break-words" style="font-size: ${Math.max(13, fontSize - 6)}px;">
+                ${p.english}
+              </p>
+            ` : ''}
+            ${!showHebrew && !showEnglish ? `
+              <p class="text-xs text-muted italic">Enable Hebrew or English above to view the pasuk.</p>
+            ` : ''}
+            ${commentaryBlocks}
+          </article>
+        `;
+      }).join('');
+
+      container.innerHTML = emptyNotices + cardsHtml;
+    }
+
+    /*************************************************************************
+     * 4. BUILT-IN AUDIO PLAYER & LOCK-SCREEN CONTROLS (Media Session API)
+     *************************************************************************/
+    const audioEl = document.getElementById('audio-el');
+    const scrubber = document.getElementById('audio-scrubber');
+
+    async function loadAudioForCurrentLesson() {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+
+      scrubber.value = 0;
+      document.getElementById('audio-current-time').textContent = '0:00';
+      document.getElementById('audio-duration').textContent = '0:00';
+
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = null;
+      }
+
+      const offlineBlob = await getAudioBlob(lesson.id);
+      const noMp3El = document.getElementById('player-no-mp3');
+      const controlsEl = document.getElementById('player-controls-wrap');
+      const sourceLabel = document.getElementById('player-source-label');
+
+      if (offlineBlob) {
+        currentBlobUrl = URL.createObjectURL(offlineBlob);
+        audioEl.src = currentBlobUrl;
+        noMp3El.classList.add('hidden');
+        controlsEl.classList.remove('hidden');
+        sourceLabel.textContent = 'Offline ✓';
+        sourceLabel.className = 'w-14 text-right text-[10px] font-bold text-emerald-400';
+      } else if (lesson.mp3Url) {
+        audioEl.src = lesson.mp3Url;
+        noMp3El.classList.add('hidden');
+        controlsEl.classList.remove('hidden');
+        sourceLabel.textContent = 'Stream';
+        sourceLabel.className = 'w-14 text-right text-[10px] font-semibold text-slate-400';
+      } else {
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.load();
+        noMp3El.classList.remove('hidden');
+        controlsEl.classList.add('hidden');
+      }
+
+      audioEl.playbackRate = PLAYBACK_SPEEDS[speedIndex];
+      updatePlayPauseUI();
+      setupMediaSession(lesson);
+    }
+
+    function setupMediaSession(lesson) {
+      if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: lesson.title,
+          artist: '2mishnasaday Nach Yomi',
+          album: `Sefer ${lesson.sefer}`
+        });
+
+        navigator.mediaSession.setActionHandler('play', () => {
+          audioEl.play().catch(() => {});
+        });
+        navigator.mediaSession.setActionHandler('pause', () => {
+          audioEl.pause();
+        });
+        navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+          skipAudio(-(details && details.seekOffset ? details.seekOffset : 15));
+        });
+        navigator.mediaSession.setActionHandler('seekforward', (details) => {
+          skipAudio(details && details.seekOffset ? details.seekOffset : 15);
+        });
+      } catch (e) {
+        console.warn('MediaSession setup skipped:', e);
+      }
+    }
+
+    function togglePlayPause() {
+      if (!audioEl.src) {
+        openMp3Modal(state.currentLessonId, false);
+        return;
+      }
+      if (audioEl.paused) {
+        audioEl.play().catch(() => showToast('Unable to play audio. Check the MP3 URL.'));
+      } else {
+        audioEl.pause();
+      }
+    }
+
+    function skipAudio(seconds) {
+      if (!audioEl.src || isNaN(audioEl.duration)) return;
+      audioEl.currentTime = Math.max(0, Math.min(audioEl.duration, audioEl.currentTime + seconds));
+    }
+
+    function cyclePlaybackSpeed() {
+      speedIndex = (speedIndex + 1) % PLAYBACK_SPEEDS.length;
+      const speed = PLAYBACK_SPEEDS[speedIndex];
+      audioEl.playbackRate = speed;
+      document.getElementById('btn-speed').textContent = `${speed}x`;
+    }
+
+    function formatTime(sec) {
+      if (!sec || isNaN(sec) || !isFinite(sec)) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function updatePlayPauseUI() {
+      const icon = document.getElementById('play-pause-icon');
+      icon.textContent = audioEl.paused ? '▶' : '❚❚';
+      icon.className = audioEl.paused ? 'text-base leading-none ml-0.5' : 'text-xs leading-none';
+    }
+
+    audioEl.addEventListener('play', updatePlayPauseUI);
+    audioEl.addEventListener('pause', updatePlayPauseUI);
+    audioEl.addEventListener('timeupdate', () => {
+      document.getElementById('audio-current-time').textContent = formatTime(audioEl.currentTime);
+      if (audioEl.duration && isFinite(audioEl.duration)) {
+        scrubber.value = (audioEl.currentTime / audioEl.duration) * 100;
+      }
+    });
+    audioEl.addEventListener('loadedmetadata', () => {
+      document.getElementById('audio-duration').textContent = formatTime(audioEl.duration);
+    });
+    audioEl.addEventListener('ended', () => {
+      updatePlayPauseUI();
+      const lesson = getCurrentLesson();
+      if (lesson && !state.completedIds.includes(lesson.id)) {
+        markLessonComplete(lesson.id, true);
+      }
+      document.getElementById('lesson-complete-banner').classList.remove('hidden');
+    });
+
+    scrubber.addEventListener('input', () => {
+      if (audioEl.duration && isFinite(audioEl.duration)) {
+        audioEl.currentTime = (scrubber.value / 100) * audioEl.duration;
+      }
+    });
+
+    /*************************************************************************
+     * 5. PROGRESS, STREAK & NAVIGATION
+     *************************************************************************/
+    function getTodayDateStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function updateStreak() {
+      const today = getTodayDateStr();
+      if (state.streak.lastDate === today) return;
+
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+
+      if (state.streak.lastDate === yStr) {
+        state.streak.count += 1;
+      } else {
+        state.streak.count = 1;
+      }
+      state.streak.lastDate = today;
+    }
+
+    function markLessonComplete(lessonId, isDone) {
+      const exists = state.completedIds.includes(lessonId);
+      if (isDone && !exists) {
+        state.completedIds.push(lessonId);
+        updateStreak();
+      } else if (!isDone && exists) {
+        state.completedIds = state.completedIds.filter(id => id !== lessonId);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function toggleCurrentLessonComplete() {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+      const isDone = state.completedIds.includes(lesson.id);
+      markLessonComplete(lesson.id, !isDone);
+      document.getElementById('lesson-complete-banner').classList.toggle('hidden', isDone);
+    }
+
+    function selectLesson(lessonId) {
+      state.currentLessonId = lessonId;
+      saveState();
+      document.getElementById('lesson-complete-banner').classList.add('hidden');
+      switchTab('today');
+      document.getElementById('main-scroll').scrollTop = 0;
+      renderToday();
+      loadCurrentLessonText();
+      loadAudioForCurrentLesson();
+    }
+
+    function goToNextLesson() {
+      const idx = state.catalog.findIndex(l => l.id === state.currentLessonId);
+      if (idx >= 0 && idx < state.catalog.length - 1) {
+        selectLesson(state.catalog[idx + 1].id);
+      } else {
+        showToast('You have reached the end of the loaded catalog!');
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ['today', 'index', 'schedule'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          navBtn.classList.add('text-brand', 'font-semibold');
+          navBtn.classList.remove('text-muted', 'font-medium');
+        } else {
+          navBtn.classList.remove('text-brand', 'font-semibold');
+          navBtn.classList.add('text-muted', 'font-medium');
+        }
+      });
+
+      document.getElementById('sticky-player').classList.toggle('hidden', tab !== 'today');
+      document.getElementById('main-scroll').scrollTop = 0;
+    }
+
+    /*************************************************************************
+     * 6. READER SETTINGS & RENDERING
+     *************************************************************************/
+    function toggleTextOption(key) {
+      state.settings[key] = !state.settings[key];
+      saveState();
+      renderReaderToolbar();
+      loadCurrentLessonText(true);
+    }
+
+    function toggleMefaresh(key) {
+      const current = Array.isArray(state.settings.enabledMeforshim) ? state.settings.enabledMeforshim : [];
+      if (current.includes(key)) {
+        state.settings.enabledMeforshim = current.filter(k => k !== key);
+      } else {
+        state.settings.enabledMeforshim = [...current, key];
+      }
+      saveState();
+      renderReaderToolbar();
+      loadCurrentLessonText(false);
+    }
+
+    function adjustFontSize(delta) {
+      state.settings.fontSize = Math.max(15, Math.min(32, state.settings.fontSize + delta));
+      saveState();
+      loadCurrentLessonText(true);
+    }
+
+    function renderReaderToolbar() {
+      const heBtn = document.getElementById('toggle-he');
+      const enBtn = document.getElementById('toggle-en');
+
+      const setPillState = (btn, label, active) => {
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.innerHTML = active ? `<span>✓</span><span>${label}</span>` : `<span>${label}</span>`;
+        btn.className = active
+          ? 'min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold bg-charcoal text-paper border border-charcoal shadow-xs transition-colors flex items-center gap-1'
+          : 'min-h-[38px] px-3 py-1.5 rounded-full text-xs font-semibold bg-paper text-muted border border-sand hover:bg-sand/50 transition-colors flex items-center gap-1';
+      };
+
+      setPillState(heBtn, 'עברית', !!state.settings.showHebrew);
+      setPillState(enBtn, 'English', !!state.settings.showEnglish);
+
+      const enabled = state.settings.enabledMeforshim || [];
+      const bar = document.getElementById('meforshim-bar');
+      bar.innerHTML = MEFORSHIM_CONFIG.map(m => {
+        const active = enabled.includes(m.key);
+        const cls = active
+          ? `flex-none min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold border transition-colors flex items-center gap-1 ${m.pillActive}`
+          : 'flex-none min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold border border-sand bg-paper text-ink/80 hover:bg-sand/50 transition-colors flex items-center gap-1';
+        return `
+          <button type="button" onclick="toggleMefaresh('${m.key}')" aria-pressed="${active ? 'true' : 'false'}" class="${cls}">
+            ${active ? '<span>✓</span>' : ''}<span>${m.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderHeader() {
+      const lesson = getCurrentLesson();
+      const total = state.catalog.length;
+      const done = state.completedIds.filter(id => state.catalog.some(l => l.id === id)).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById('header-subtitle').textContent = lesson
+        ? `Sefer ${lesson.sefer} • ${lesson.title}`
+        : 'Sefer Yehoshua • Up Next';
+      document.getElementById('streak-count').textContent = `${state.streak.count} ${state.streak.count === 1 ? 'day' : 'days'}`;
+      document.getElementById('overall-progress-label').textContent = `${done} of ${total} lessons completed`;
+      document.getElementById('overall-progress-pct').textContent = `${pct}%`;
+      document.getElementById('overall-progress-bar').style.width = `${pct}%`;
+    }
+
+    function renderToday() {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+
+      const isDone = state.completedIds.includes(lesson.id);
+      const isOffline = offlineIds.has(lesson.id);
+
+      document.getElementById('today-sefer-badge').textContent = lesson.sefer;
+      document.getElementById('today-offline-badge').classList.toggle('hidden', !isOffline);
+      document.getElementById('today-lesson-title').textContent = lesson.title;
+      document.getElementById('today-sefaria-ref').textContent = lesson.sefariaRef
+        ? `Sefaria: ${lesson.sefariaRef}`
+        : 'No Sefaria ref';
+
+      const completeBtn = document.getElementById('btn-today-complete');
+      document.getElementById('today-complete-icon').textContent = isDone ? '☑' : '☐';
+      document.getElementById('today-complete-label').textContent = isDone ? 'Completed' : 'Mark Done';
+      completeBtn.className = isDone
+        ? 'flex-none min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border border-emerald-200 bg-emerald-50 text-emerald-800 transition-colors flex items-center gap-1.5'
+        : 'flex-none min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border border-sand bg-paper text-ink hover:bg-sand/50 transition-colors flex items-center gap-1.5';
+
+      const dlBtn = document.getElementById('btn-today-download');
+      dlBtn.textContent = isOffline ? '✓ Saved Offline' : '⬇ Download MP3';
+      dlBtn.className = isOffline
+        ? 'min-h-[40px] text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl'
+        : 'min-h-[40px] text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 px-3 py-2 rounded-xl transition-colors';
+
+      renderReaderToolbar();
+    }
+
+    function renderIndex() {
+      const listEl = document.getElementById('index-sefarim-list');
+      const grouped = new Map();
+      state.catalog.forEach(lesson => {
+        if (!grouped.has(lesson.sefer)) grouped.set(lesson.sefer, []);
+        grouped.get(lesson.sefer).push(lesson);
+      });
+
+      listEl.innerHTML = Array.from(grouped.entries()).map(([sefer, lessons]) => {
+        const doneCount = lessons.filter(l => state.completedIds.includes(l.id)).length;
+        const pct = Math.round((doneCount / lessons.length) * 100);
+        const safeSefer = sefer.replace(/'/g, "\\'");
+
+        const rowsHtml = lessons.map(lesson => {
+          const isDone = state.completedIds.includes(lesson.id);
+          const isCurrent = lesson.id === state.currentLessonId;
+          const isOffline = offlineIds.has(lesson.id);
+
+          return `
+            <div class="flex items-center gap-2.5 p-3 border-t border-sand/60 ${isCurrent ? 'bg-brandSoft/60' : ''}">
+              <button type="button" onclick="markLessonComplete('${lesson.id}', ${!isDone})" class="w-9 h-9 flex-none rounded-lg flex items-center justify-center text-base ${isDone ? 'text-emerald-700 bg-emerald-50' : 'text-muted hover:bg-paper'}" aria-label="Toggle complete for ${lesson.title}">
+                ${isDone ? '☑' : '☐'}
+              </button>
+              <button type="button" onclick="selectLesson('${lesson.id}')" class="flex-1 min-w-0 text-left py-1">
+                <div class="text-sm font-semibold ${isDone ? 'text-muted line-through' : 'text-ink'} truncate">${lesson.title}</div>
+                <div class="text-[11px] text-muted truncate">${lesson.sefariaRef || 'No Sefaria ref'}</div>
+              </button>
+              <div class="flex items-center gap-1 flex-none">
+                ${isOffline
+                  ? `<span class="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md">Offline</span>`
+                  : `<button type="button" onclick="downloadLessonById('${lesson.id}')" class="w-9 h-9 rounded-lg text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 flex items-center justify-center" title="Download MP3" aria-label="Download MP3">⬇</button>`
+                }
+                <button type="button" onclick="openMp3Modal('${lesson.id}', false)" class="w-9 h-9 rounded-lg text-xs text-muted bg-paper hover:bg-sand/60 border border-sand flex items-center justify-center" title="Set MP3 URL" aria-label="Set MP3 URL">🔗</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-card rounded-2xl shadow-sm border border-sand overflow-hidden">
+            <div class="p-4 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-serif text-lg font-semibold text-ink truncate">Sefer ${sefer}</h3>
+                <p class="text-xs text-muted">${doneCount} of ${lessons.length} completed (${pct}%)</p>
+              </div>
+              <button type="button" onclick="downloadAllInSefer('${safeSefer}')" class="flex-none min-h-[38px] px-3 py-1.5 rounded-xl bg-brandSoft hover:bg-sky-100/80 text-brand text-xs font-semibold transition-colors">
+                ⬇ Download Sefer
+              </button>
+            </div>
+            <div class="px-4 pb-3">
+              <div class="w-full h-1.5 bg-paper rounded-full overflow-hidden">
+                <div class="h-full bg-brand rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </div>
+            <div>${rowsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderHeader();
+      renderToday();
+      renderIndex();
+    }
+
+    /*************************************************************************
+     * 7. MP3 MODAL & LOCAL UPLOAD
+     *************************************************************************/
+    function openMp3Modal(lessonId, showCorsNotice = false) {
+      modalLessonId = lessonId;
+      const lesson = state.catalog.find(l => l.id === lessonId);
+      if (!lesson) return;
+
+      document.getElementById('mp3-modal-title').textContent = `Audio: ${lesson.title}`;
+      document.getElementById('mp3-url-input').value = lesson.mp3Url || '';
+      document.getElementById('mp3-cors-notice').classList.toggle('hidden', !showCorsNotice);
+      document.getElementById('local-mp3-file').value = '';
+      document.getElementById('mp3-modal').classList.remove('hidden');
+    }
+
+    function closeMp3Modal() {
+      document.getElementById('mp3-modal').classList.add('hidden');
+      modalLessonId = null;
+    }
+
+    function saveMp3UrlFromModal() {
+      const url = document.getElementById('mp3-url-input').value.trim();
+      const lesson = state.catalog.find(l => l.id === modalLessonId);
+      if (lesson) {
+        lesson.mp3Url = url;
+        saveState();
+        showToast('MP3 URL saved.');
+        if (lesson.id === state.currentLessonId) {
+          loadAudioForCurrentLesson();
+        }
+      }
+      closeMp3Modal();
+    }
+
+    async function handleLocalMp3Upload(event) {
+      const file = event.target.files[0];
+      if (!file || !modalLessonId) return;
+      try {
+        await saveAudioBlob(modalLessonId, file);
+        showToast('Local MP3 saved offline ✓');
+        renderAll();
+        if (modalLessonId === state.currentLessonId) {
+          loadAudioForCurrentLesson();
+        }
+        closeMp3Modal();
+      } catch (e) {
+        showToast('Could not save local MP3.');
+      }
+    }
+
+    /*************************************************************************
+     * 8. SCHEDULE (.ICS APPLE CALENDAR) & JSON CATALOG IMPORT
+     *************************************************************************/
+    function saveReminderSettings() {
+      state.settings.reminderTime = document.getElementById('reminder-time').value || '08:00';
+      state.settings.reminderDuration = parseInt(document.getElementById('reminder-duration').value, 10) || 10;
+      saveState();
+    }
+
+    function downloadICS() {
+      saveReminderSettings();
+      const [hourStr, minStr] = state.settings.reminderTime.split(':');
+      const durationMin = state.settings.reminderDuration;
+
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parseInt(hourStr, 10), parseInt(minStr, 10), 0);
+      const end = new Date(start.getTime() + durationMin * 60000);
+
+      const pad = (n) => String(n).padStart(2, '0');
+      const formatLocalICS = (d) =>
+        `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+
+      const uid = `nach-yomi-${Date.now()}@2mishnasaday.local`;
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//2mishnasaday Nach Yomi//PWA//EN',
+        'CALSCALE:GREGORIAN',
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        `DTSTAMP:${formatLocalICS(new Date())}`,
+        `DTSTART:${formatLocalICS(start)}`,
+        `DTEND:${formatLocalICS(end)}`,
+        'RRULE:FREQ=DAILY',
+        'SUMMARY:Daily Nach Yomi (2mishnasaday)',
+        'DESCRIPTION:Listen to your daily 6-7 minute Nach Yomi shiur and follow along with Sefaria.',
+        'BEGIN:VALARM',
+        'TRIGGER:-PT0M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:Time for your daily Nach Yomi!',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'nach-yomi-daily.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      showToast('Calendar file downloaded! Tap to add to Apple Calendar.');
+    }
+
+    function importJsonCatalog() {
+      const errorBox = document.getElementById('json-import-error');
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+
+      const raw = document.getElementById('json-import-input').value.trim();
+      if (!raw) {
+        errorBox.textContent = 'Please paste a JSON array before importing.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || !parsed.length) {
+          throw new Error('JSON must be a non-empty array of lesson objects.');
+        }
+        state.catalog = normalizeCatalogItems(parsed);
+        state.currentLessonId = state.catalog[0].id;
+        saveState();
+        renderAll();
+        loadCurrentLessonText();
+        loadAudioForCurrentLesson();
+        showToast(`Imported ${state.catalog.length} lessons!`);
+      } catch (e) {
+        errorBox.textContent = `Invalid JSON: ${e.message}`;
+        errorBox.classList.remove('hidden');
+      }
+    }
+
+    function resetDefaultCatalog() {
+      document.getElementById('json-import-error').classList.add('hidden');
+      state.catalog = [...DEFAULT_CATALOG];
+      state.currentLessonId = DEFAULT_CATALOG[0].id;
+      saveState();
+      renderAll();
+      loadCurrentLessonText();
+      loadAudioForCurrentLesson();
+      showToast('Reset to default catalog.');
+    }
+
+    /*************************************************************************
+     * 9. INITIALIZATION
+     *************************************************************************/
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await initDB();
+        await refreshOfflineIds();
+      } catch (e) {
+        console.warn('IndexedDB unavailable:', e);
+      }
+
+      document.getElementById('reminder-time').value = state.settings.reminderTime || '08:00';
+      document.getElementById('reminder-duration').value = String(state.settings.reminderDuration || 10);
+
+      renderAll();
+      loadCurrentLessonText();
+      loadAudioForCurrentLesson();
+
+      // Automatically sync nach_catalog.json if hosted alongside index.html (e.g., GitHub Pages)
+      syncCatalogFromHost(true);
+    });
+  </script>
+</body>
+</html>
