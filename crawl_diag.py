@@ -64,18 +64,26 @@ try:
     idx = "https://2mishnasaday.com/nach-index/"
     html, final = fetch_cached(idx)
     sefer_links = [(u, t) for u, t in content_links(html, idx) if t]
-    lesson_urls = []
+    lesson_urls = []; labels = {}
     for u, t in sefer_links:
         h, f = fetch_cached(u)
         if not h: continue
         ls = content_links(h, f)
         print(t, u, "->", len(ls), flush=True)
         for lu, lt in ls:
-            if lu not in lesson_urls: lesson_urls.append(lu)
+            if lu not in lesson_urls: lesson_urls.append(lu); labels[lu] = lt
     print("lesson urls", len(lesson_urls), "already", sum(1 for u in lesson_urls if u in manifest), flush=True)
     for i, lu in enumerate(lesson_urls):
         if out_of_time(): print("time budget reached at", i, flush=True); break
-        fetch_cached(lu)
+        h, f = fetch_cached(lu)
+        if h is None and ".mp3" not in lu:
+            nums = re.sub(r"(?<=\d)\s+(?=\d)", "", labels.get(lu, ""))
+            nums = re.findall(r"\d+", nums)
+            base = re.sub(r"(-\d+)+/?$", "", urlparse(lu).path.rstrip("/"))
+            if nums:
+                alt = "https://2mishnasaday.com" + base + "-" + "-".join(nums) + "/"
+                print("ALT", lu, "->", alt, flush=True)
+                fetch_cached(alt)
     if not out_of_time():
         for sm in ["https://2mishnasaday.com/wp-sitemap.xml"]:
             h, f = fetch_cached(sm, keep_full=True)
