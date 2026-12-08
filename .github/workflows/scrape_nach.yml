@@ -1,4 +1,10 @@
-name: Pull 2mishnasaday Nach MP3s
+name: Update Nach Yomi lessons
+
+# Run it from the Actions tab: "Update Nach Yomi lessons" > "Run workflow".
+# It reads 2mishnasaday.com at the pace the site asks for (one page every 10
+# seconds), rebuilds nach_catalog.json and saves it here, which updates the app.
+# If anything important fails, the run shows a red X and the app keeps its
+# current lesson list.
 
 on:
   workflow_dispatch:
@@ -6,26 +12,52 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: scrape-nach
+  cancel-in-progress: false
+
 jobs:
- scrape:
-  runs-on: ubuntu-latest
-  steps:
-  - uses: actions/checkout@v4
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
 
-  - uses: actions/setup-python@v5
-    with:
-      python-version: "3.11"
+      - name: Clear the last report
+        run: rm -f scrape_report.txt
 
-  - name: Install dependencies
-    run: pip install requests beautifulsoup4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-  - name: Scrape 2mishnasaday Nach catalog
-    run: python scrape.py
+      - name: Install tools
+        run: pip install requests beautifulsoup4
 
-  - name: Commit nach_catalog.json
-    run: |
-      git config user.name "github-actions[bot]"
-      git config user.email "github-actions[bot]@users.noreply.github.com"
-      git add nach_catalog.json
-      git diff --staged --quiet || git commit -m "Update nach_catalog.json from 2mishnasaday.com"
-      git push
+      - name: Build the lesson list
+        timeout-minutes: 105
+        run: python scrape.py
+
+      - name: Save the lesson list
+        # Runs even when the build stopped, so the pages read so far are kept
+        # for next time. nach_catalog.json only changes after a good build.
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for f in nach_catalog.json lesson_pages.json scrape_report.txt; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          if git diff --staged --quiet; then
+            echo "Nothing new to save."
+          else
+            git commit -m "Update Nach Yomi lesson list"
+            git pull --rebase --autostash
+            git push
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f scrape_report.txt ]; then
+            { echo '```'; cat scrape_report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
