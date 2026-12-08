@@ -1,0 +1,76 @@
+2534 lessons and 16 introductions.
+74 notes:
+Tehillim isn't on the site's index; included its 53 lessons found in the sitemap
+Yehoshua: link to a missing page https://2mishnasaday.com/yehoshua-19-39-31/ (Perek 19: 32- 39)
+Yehoshua: added Yehoshua 19:32–39, which the sefer page doesn't link to (https://2mishnasaday.com/yehoshua-19-32-39/)
+Yehoshua 21: the site has 43 pesukim, Sefaria has 45; kept the site's numbers and gave the last lesson the rest of the perek
+Shoftim: link to a missing page https://2mishnasaday.com/shoftim-20-35-39/ (Perek  20:35-39)
+Shoftim: added Shoftim 20:35–38, which the sefer page doesn't link to (https://2mishnasaday.com/shoftim-20-35-38/)
+Shoftim: no lesson on the site for 20:39 up to 20:40; next lesson is Shoftim 20:40–42
+Shmuel I: link to a missing page https://2mishnasaday.com/shmuel-i-7-11-17/ (Perek  7:11-17)
+Shmuel I: link to a missing page http://www.2mishnasaday.com/shmuel-i-28-1-2/ (Perek  28:1-2)
+Shmuel I: added Shmuel I 7:14–17, which the sefer page doesn't link to (https://2mishnasaday.com/shmuel-i-7-14-17/)
+Shmuel I: added Shmuel I 28:1–2, which the sefer page doesn't link to (its audio covers Shmuel I 28:1–3) (https://2mishnasaday.com/shmuel-i-28-1-3/)
+Shmuel II: link to a missing page http://www.2mishnasaday.com/shmuel-ii-20-9-11/ (Perek 20:9-11)
+Shmuel II: link to a missing page http://www.2mishnasaday.com/shmuel-ii-20-12-14/ (Perek 20:12-14)
+Shmuel II: added Shmuel II 20:9–10, which the sefer page doesn't link to (https://2mishnasaday.com/shmuel-ii-20-9-10/)
+Shmuel II: added Shmuel II 20:11–14, which the sefer page doesn't link to (https://2mishnasaday.com/shmuel-ii-20-11-14/)
+Melachim I: link to a missing page http://www.2mishnasaday.com/Melachim-11-39-32/ (Perek 11:39-32)
+Melachim I: added Melachim I 11:29–32, which the sefer page doesn't link to (https://2mishnasaday.com/melachim-11-29-32/)
+Melachim II: site label 'Perek 17:35-41' looks like a typo; used the page's heading (Melachim II 17:35–39) (http://www.2mishnasaday.com/Melachim-II-17-35-39/)
+Melachim II 17: the site has 39 pesukim, Sefaria has 41; kept the site's numbers and gave the last lesson the rest of the perek
+Yeshayahu: added Yeshayahu 48:14–17, which the sefer page doesn't link to (https://2mishnasaday.com/yeshaya-48-14-17/)
+Yeshayahu: added Yeshayahu 48:18–22, which the sefer page doesn't link to (https://2mishnasaday.com/yeshaya-48-18-22/)
+Yirmiyahu: link to a missing page http://www.2mishnasaday.com/Yirmiyahu-2-6-10/ (Perek  2:6-10)
+Yirmiyahu: link to a missing page http://www.2mishnasaday.com/Yirmiyahu-2-11-15/ (Perek  2:11-15)
+Yirmiyahu: added Yirmiyahu 2:1–5, which the sefer page doesn't link to (https://2mishnasaday.com/yirmiyahu-2-1-5/)
+Yirmiyahu: added Yirmiyahu 2:6–9, which the sefer page doesn't link to (https://2mishnasaday.com/yirmiyahu-2-6-9/)
+Yirmiyahu: added Yirmiyahu 2:10–15, which the sefer page doesn't link to (https://2mishnasaday.com/yirmiyahu-2-10-15/)
+Yirmiyahu 8: the site has 22 pesukim, Sefaria has 23; kept the site's numbers and gave the last lesson the rest of the perek
+Yirmiyahu 30-31: the site divides these perakim differently from Sefaria (site lengths [25, 39], Sefaria [24, 40]); pesukim counted through so the text matches the audio
+Yechezkel: 2 audio files on http://www.2mishnasaday.com/Yechezkel-18-12-20/, using the first
+Hoshea: link to a missing page http://www.2mishnasaday.com/Hoshea--7-8/ (Perek 1:7-8)
+Hoshea: added Hoshea 1:7–9, which the sefer page doesn't link to (https://2mishnasaday.com/hoshea-1-7-9/)
+Hoshea: added Hoshea 2:1–4, which the sefer page doesn't link to (https://2mishnasaday.com/hoshea-2-1-4/)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-2-6-8/ (Perek Amos 2:6-8)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-2-9-16/ (Perek Amos 2:9-16)
+Amos: the link for 'Perek Amos 3:1-5' opens a Yoel page (http://www.2mishnasaday.com/Yoel-3-1-5/); left out
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-3-6-15/ (Perek Amos 3:6-15)
+Amos: the link for 'Perek Amos 4:1-5' opens a Yoel page (http://www.2mishnasaday.com/Yoel-4-1-5/); left out
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-4-6-9/ (Perek Amos 4:6-9)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-4-10-13/ (Perek Amos 4:10-13)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-5-1-5/ (Perek Amos 5:1-5)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-5-6-10/ (Perek Amos 5:6-10)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-5-11-15/ (Perek Amos 5:11-15)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-5-16-22/ (Perek Amos 5:16-22)
+Amos: link to a missing page http://www.2mishnasaday.com/Yoel-5-23-27/ (Perek Amos 5:23-27)
+Amos: added Amos 2:6–8, which the sefer page doesn't link to (https://2mishnasaday.com/amos-2-6-8/)
+Amos: added Amos 2:9–16, which the sefer page doesn't link to (https://2mishnasaday.com/amos-2-9-16/)
+Amos: added Amos 3:1–5, which the sefer page doesn't link to (https://2mishnasaday.com/amos-3-1-5/)
+Amos: added Amos 3:6–15, which the sefer page doesn't link to (https://2mishnasaday.com/amos-3-6-15/)
+Amos: added Amos 4:1–5, which the sefer page doesn't link to (https://2mishnasaday.com/amos-4-1-5/)
+Amos: added Amos 4:6–9, which the sefer page doesn't link to (https://2mishnasaday.com/amos-4-6-9/)
+Amos: added Amos 4:10–13, which the sefer page doesn't link to (https://2mishnasaday.com/amos-4-10-13/)
+Amos: added Amos 5:1–5, which the sefer page doesn't link to (https://2mishnasaday.com/amos-5-1-5/)
+Amos: added Amos 5:6–10, which the sefer page doesn't link to (https://2mishnasaday.com/amos-5-6-10/)
+Amos: added Amos 5:11–15, which the sefer page doesn't link to (https://2mishnasaday.com/amos-5-11-15/)
+Amos: added Amos 5:16–22, which the sefer page doesn't link to (https://2mishnasaday.com/amos-5-16-22/)
+Amos: added Amos 5:23–27, which the sefer page doesn't link to (https://2mishnasaday.com/amos-5-23-27/)
+Amos: added Amos 6:1–5, which the sefer page doesn't link to (https://2mishnasaday.com/amos-6-1-5/)
+Amos: added Amos 6:6–10, which the sefer page doesn't link to (https://2mishnasaday.com/amos-6-6-10/)
+Amos: added Amos 6:11–14, which the sefer page doesn't link to (https://2mishnasaday.com/amos-6-11-14/)
+Amos: added Amos 7:1–6, which the sefer page doesn't link to (https://2mishnasaday.com/amos-7-1-6/)
+Amos: added Amos 7:7–11, which the sefer page doesn't link to (https://2mishnasaday.com/amos-7-7-11/)
+Amos: added Amos 7:12–17, which the sefer page doesn't link to (https://2mishnasaday.com/amos-7-12-17/)
+Amos: added Amos 8:1–5, which the sefer page doesn't link to (https://2mishnasaday.com/amos-8-1-5/)
+Amos: added Amos 8:6–10, which the sefer page doesn't link to (https://2mishnasaday.com/amos-8-6-10/)
+Amos: added Amos 8:11–14, which the sefer page doesn't link to (https://2mishnasaday.com/amos-8-11-14/)
+Amos: added Amos 9:1–5, which the sefer page doesn't link to (https://2mishnasaday.com/amos-9-1-5/)
+Amos: added Amos 9:6–8, which the sefer page doesn't link to (https://2mishnasaday.com/amos-9-6-8/)
+Amos: added Amos 9:9–11, which the sefer page doesn't link to (https://2mishnasaday.com/amos-9-9-11/)
+Amos: added Amos 9:12–15, which the sefer page doesn't link to (https://2mishnasaday.com/amos-9-12-15/)
+Micha: the link for 'Perek  1:12-16' opens a Yona page (http://www.2mishnasaday.com/Yona-1-12-16/); left out
+Zecharia: Zecharia 13:4–9 overlaps the lesson before it; listed as Zecharia 13:6–9 (http://www.2mishnasaday.com/Zecharia-13-4-9/)
+Tehillim 16: the site has 10 pesukim, Sefaria has 11; kept the site's numbers and gave the last lesson the rest of the perek
+Tehillim: last lesson ends at 22:2, the sefer ends at 150:6
+Rus: Rus 3:1–2 overlaps the lesson before it; listed as Rus 3:2 (https://2mishnasaday.com/Rus-3-1-2/)

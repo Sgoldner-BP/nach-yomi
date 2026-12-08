@@ -689,11 +689,57 @@
           mp3Url: item.mp3Url || manualMp3Map.get(item.id) || ''
         }));
 
-        if (!silent || !currentHasMp3 || merged.length !== state.catalog.length) {
-          state.catalog = merged;
-          if (!state.catalog.some(l => l.id === state.currentLessonId)) {
-            state.currentLessonId = state.catalog[0].id;
+        const signature = list => JSON.stringify(list.map(l => [l.id, l.title, l.sefariaRef, l.mp3Url]));
+        if (!silent || !currentHasMp3 || signature(merged) !== signature(state.catalog)) {
+          // A lesson whose id changed (for example a corrected pasuk range) keeps
+          // its progress and saved audio: match old and new by the audio file.
+          // Compare audio by its path, so http/https and www don't matter.
+          const audioKey = u => {
+            if (!u) return '';
+            try { return new URL(u).pathname.toLowerCase(); } catch { return u.toLowerCase(); }
+          };
+          const newIdByMp3 = new Map(merged.filter(l => l.mp3Url).map(l => [audioKey(l.mp3Url), l.id]));
+          const renamed = new Map();
+          state.catalog.forEach(l => {
+            const newId = l.mp3Url && newIdByMp3.get(audioKey(l.mp3Url));
+            if (newId && newId !== l.id) renamed.set(l.id, newId);
+          });
+          // Where each old lesson is in the new list: same audio first, else same id.
+          const mergedById = new Map(merged.map(m => [m.id, m]));
+          const sameAudio = (l, id) => {
+            const m = mergedById.get(id);
+            return m && (!l.mp3Url || !m.mp3Url || audioKey(m.mp3Url) === audioKey(l.mp3Url));
+          };
+          // Saved audio under an id that now has a different recording is out of date.
+          const outdated = state.catalog.filter(l => l.mp3Url && !renamed.has(l.id)
+            && mergedById.get(l.id)?.mp3Url && !sameAudio(l, l.id)).map(l => l.id);
+          const newIdFor = l => renamed.get(l.id) || (sameAudio(l, l.id) ? l.id : null);
+          const oldCatalog = state.catalog;
+          const oldIndex = oldCatalog.findIndex(l => l.id === state.currentLessonId);
+          if (renamed.size) {
+            state.completedIds = [...new Set(state.completedIds.map(id => renamed.get(id) || id))];
           }
+          if (renamed.size || outdated.length) await moveSavedAudio(renamed, outdated);
+          // Keep the listener's place: their lesson; else the new lesson that
+          // holds the pasuk they were on; else the next old lesson still listed.
+          const span = ref => {
+            const m = (ref || '').match(/^(.*?)\s(\d+):(\d+)(?:-(?:(\d+):)?(\d+))?$/);
+            if (!m) return null;
+            const c1 = +m[2], v1 = +m[3], c2 = m[4] ? +m[4] : c1, v2 = m[5] ? +m[5] : v1;
+            return { book: m[1], start: c1 * 1000 + v1, end: c2 * 1000 + v2 };
+          };
+          let nextId = oldIndex >= 0 ? newIdFor(oldCatalog[oldIndex]) : null;
+          const here = oldIndex >= 0 && span(oldCatalog[oldIndex].sefariaRef);
+          if (!nextId && here) {
+            const hit = merged.find(l => { const s = span(l.sefariaRef); return s && s.book === here.book && s.end >= here.start; });
+            if (hit) nextId = hit.id;
+          }
+          for (let i = oldIndex + 1; oldIndex >= 0 && i < oldCatalog.length && !nextId; i++) {
+            nextId = newIdFor(oldCatalog[i]);
+          }
+          state.catalog = merged;
+          state.currentLessonId = nextId || (merged.some(l => l.id === state.currentLessonId)
+            ? state.currentLessonId : merged[0].id);
           saveState();
           renderAll();
           loadCurrentLessonText();
@@ -759,6 +805,35 @@
           resolve(null);
         }
       });
+    }
+
+    // Moves saved audio to the lessons' new ids. Everything is read before
+    // anything is written, so a chain of renames (A to B, B to C) is safe.
+    // Ids in drop have a new recording, so their old saved audio is removed.
+    async function moveSavedAudio(renamed, drop = []) {
+      if (!db) return;
+      drop = drop.filter(id => offlineIds.has(id));
+      const moves = [];
+      for (const [oldId, newId] of renamed) {
+        if (!offlineIds.has(oldId)) continue;
+        const blob = await getAudioBlob(oldId);
+        if (blob) moves.push([oldId, newId, blob]);
+      }
+      if (!moves.length && !drop.length) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          moves.forEach(([oldId]) => tx.objectStore(STORE_NAME).delete(oldId));
+          drop.forEach(id => tx.objectStore(STORE_NAME).delete(id));
+          tx.oncomplete = resolve;
+          tx.onerror = e => reject(e.target.error);
+        });
+        moves.forEach(([oldId]) => offlineIds.delete(oldId));
+        drop.forEach(id => offlineIds.delete(id));
+        for (const [, newId, blob] of moves) await saveAudioBlob(newId, blob);
+      } catch (e) {
+        console.warn('Could not move saved audio', e);
+      }
     }
 
     function refreshOfflineIds() {
@@ -911,13 +986,30 @@
       return [];
     }
 
+    // Pasuk labels. A lesson that runs into the next perek gets "perek:pasuk"
+    // labels, worked out from how Sefaria splits the text by perek.
+    function verseLabels(sefariaRef, raw, count) {
+      const start = extractStartVerse(sefariaRef);
+      const cross = sefariaRef.match(/(\d+):\d+-(\d+):\d+$/);
+      if (cross && Array.isArray(raw) && raw.length > 1 && raw.every(Array.isArray)) {
+        const first = parseInt(cross[1], 10);
+        const labels = [];
+        raw.forEach((part, k) => {
+          const n = part.flat(Infinity).length;
+          for (let i = 0; i < n; i++) labels.push(`${first + k}:${(k === 0 ? start : 1) + i}`);
+        });
+        if (labels.length >= count) return labels;
+      }
+      return Array.from({ length: count }, (_, i) => start + i);
+    }
+
     function extractStartVerse(sefariaRef) {
       const match = sefariaRef.match(/:(\d+)/);
       return match ? parseInt(match[1], 10) : 1;
     }
 
     async function fetchMainTextWithFallback(sefariaRef) {
-      const startVerse = extractStartVerse(sefariaRef);
+      let labelSource = null;
       let heArr = [];
       let enArr = [];
 
@@ -931,6 +1023,7 @@
           const enVer = versions.find(v => v.language === 'en');
           heArr = flattenTextField(heVer?.text);
           enArr = flattenTextField(enVer?.text);
+          labelSource = heVer?.text || enVer?.text;
         }
       } catch (e) {
         console.warn('Sefaria v3 failed, falling back to v2:', e);
@@ -942,6 +1035,7 @@
           const v2Res = await fetch(v2Url);
           if (v2Res.ok) {
             const v2Data = await v2Res.json();
+            if (!labelSource) labelSource = v2Data.he || v2Data.text;
             if (!heArr.length) heArr = flattenTextField(v2Data.he);
             if (!enArr.length) enArr = flattenTextField(v2Data.text);
           }
@@ -955,14 +1049,15 @@
       }
 
       const len = Math.max(heArr.length, enArr.length);
+      const labels = verseLabels(sefariaRef, labelSource, len);
       return Array.from({ length: len }, (_, idx) => ({
-        verse: startVerse + idx,
+        verse: labels[idx],
         hebrew: cleanSefariaText(heArr[idx] || ''),
         english: cleanSefariaText(enArr[idx] || '')
       }));
     }
 
-    function normalizeCommentaryByVerse(rawHe, rawEn, verseCount) {
+    function normalizeCommentaryByVerse(rawHe, rawEn, verseCount, crossPerek = false) {
       const normalizeSide = (raw) => {
         if (!raw) return Array.from({ length: verseCount }, () => []);
         if (typeof raw === 'string') {
@@ -972,6 +1067,10 @@
           return arr;
         }
         if (Array.isArray(raw)) {
+          // A lesson that runs into the next perek comes back grouped by perek.
+          if (crossPerek && raw.length > 1 && raw.every(Array.isArray)) {
+            raw = raw.flat(1);
+          }
           if (verseCount === 1 && !Array.isArray(raw[0])) {
             return [raw.map(cleanSefariaText).filter(Boolean)];
           }
@@ -1027,7 +1126,8 @@
         }
       }
 
-      const normalized = normalizeCommentaryByVerse(rawHe, rawEn, verseCount);
+      const crossPerek = /\d+:\d+-\d+:\d+$/.test(sefariaRef);
+      const normalized = normalizeCommentaryByVerse(rawHe, rawEn, verseCount, crossPerek);
       const hasAny = normalized.some(v => v.he.length > 0 || v.en.length > 0);
       return { byVerse: normalized, hasAny };
     }
