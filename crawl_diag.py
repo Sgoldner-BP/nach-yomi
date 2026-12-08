@@ -1,6 +1,6 @@
-"""Diagnostic crawl: saves raw HTML of the Nach index, every sefer page and every
-lesson page they link to, plus sitemaps and Sefaria book shapes, for offline analysis."""
-import hashlib, json, os, re, time
+"""Diagnostic crawl (resumable): saves the main article HTML of the Nach index, every
+sefer page and every lesson page, plus sitemap and Sefaria book shapes."""
+import hashlib, json, os, re, sys, time
 from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
@@ -8,24 +8,37 @@ from bs4 import BeautifulSoup
 UA = "NachYomiCatalogBot/1.0 (+https://nach.adaptbeyondpain.com)"
 S = requests.Session(); S.headers["User-Agent"] = UA
 OUT = "diag"; os.makedirs(f"{OUT}/html", exist_ok=True)
-manifest = {}
-DELAY = 0.6
+MAN = f"{OUT}/manifest.json"
+manifest = json.load(open(MAN)) if os.path.exists(MAN) else {}
+DELAY = 0.5
+START = time.time(); BUDGET = 45 * 60
 
-def get(url, delay=True):
+def out_of_time():
+    return time.time() - START > BUDGET
+
+def get(url):
     for attempt in range(3):
         try:
+            t = time.time()
             r = S.get(url, timeout=30)
-            if delay: time.sleep(DELAY)
+            time.sleep(DELAY)
             return r
         except Exception as e:
-            print("ERR", url, e); time.sleep(3)
+            print("ERR", url, e, flush=True); time.sleep(3)
     return None
 
-def save(url, r):
+def slim(html):
+    soup = BeautifulSoup(html, "html.parser")
+    art = soup.select_one("article") or soup.select_one("main") or soup.body or soup
+    title = soup.title.get_text(strip=True) if soup.title else ""
+    return f"<title>{title}</title>\n" + str(art)
+
+def save(url, r, keep_full=False):
     h = hashlib.sha1(url.encode()).hexdigest()[:16]
     fn = f"html/{h}.html"
     if r is not None:
-        open(f"{OUT}/{fn}", "w", encoding="utf-8").write(r.text)
+        txt = r.text if keep_full else slim(r.text)
+        open(f"{OUT}/{fn}", "w", encoding="utf-8").write(txt)
     manifest[url] = {"file": fn, "status": r.status_code if r is not None else None,
                      "final": r.url if r is not None else None}
 
@@ -35,45 +48,47 @@ def site(u):
 def content_links(html, base):
     soup = BeautifulSoup(html, "html.parser")
     root = soup.select_one("article .entry-content") or soup.select_one("article") or soup
-    out = []
-    for a in root.find_all("a", href=True):
-        u = urljoin(base, a["href"].strip())
-        if site(u): out.append((u, a.get_text(" ", strip=True)))
-    return out
+    return [(urljoin(base, a["href"].strip()), a.get_text(" ", strip=True))
+            for a in root.find_all("a", href=True) if site(urljoin(base, a["href"].strip()))]
 
-robots = get("https://2mishnasaday.com/robots.txt"); save("https://2mishnasaday.com/robots.txt", robots)
-idx_url = "https://2mishnasaday.com/nach-index/"
-r = get(idx_url); save(idx_url, r)
-sefer_links = [(u, t) for u, t in content_links(r.text, idx_url) if t]
-print("sefer links", len(sefer_links))
-lesson_urls = []
-for u, t in sefer_links:
-    rr = get(u); save(u, rr)
-    if rr is None or rr.status_code != 200: print("BAD sefer", u, rr and rr.status_code); continue
-    ls = content_links(rr.text, rr.url)
-    print(t, u, "->", len(ls), "links")
-    for lu, lt in ls:
-        if lu not in manifest and lu not in lesson_urls: lesson_urls.append(lu)
-print("lesson urls", len(lesson_urls))
-for i, lu in enumerate(lesson_urls):
-    rr = get(lu); save(lu, rr)
-    if i % 100 == 0: print(i, lu, rr and rr.status_code, flush=True)
+def fetch_cached(url, keep_full=False):
+    if url in manifest and manifest[url]["status"] == 200:
+        return open(f"{OUT}/{manifest[url]['file']}", encoding="utf-8").read(), manifest[url]["final"]
+    r = get(url); save(url, r, keep_full)
+    if r is None or r.status_code != 200:
+        print("BAD", url, r and r.status_code, flush=True); return None, None
+    return open(f"{OUT}/{manifest[url]['file']}", encoding="utf-8").read(), r.url
 
-# sitemaps (listed only, not crawled)
-for sm in ["https://2mishnasaday.com/wp-sitemap.xml", "https://2mishnasaday.com/sitemap_index.xml", "https://2mishnasaday.com/sitemap.xml"]:
-    rr = get(sm); save(sm, rr)
-    if rr is not None and rr.status_code == 200:
-        for loc in re.findall(r"<loc>([^<]+)</loc>", rr.text):
-            if loc.endswith(".xml") and loc not in manifest:
-                r3 = get(loc); save(loc, r3)
-
-# Sefaria shapes
-books = ["Joshua","Judges","I Samuel","II Samuel","I Kings","II Kings","Isaiah","Jeremiah","Ezekiel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Psalms","Proverbs","Job","Song of Songs","Ruth","Lamentations","Ecclesiastes","Esther","Daniel","Ezra","Nehemiah","I Chronicles","II Chronicles"]
-shapes = {}
-for b in books:
-    rr = S.get("https://www.sefaria.org/api/shape/" + requests.utils.quote(b), timeout=30); time.sleep(0.3)
-    try: shapes[b] = rr.json()
-    except Exception: shapes[b] = {"error": rr.status_code}
-json.dump(shapes, open(f"{OUT}/sefaria_shapes.json", "w"), indent=1)
-json.dump(manifest, open(f"{OUT}/manifest.json", "w"), indent=1)
-print("done", len(manifest))
+try:
+    fetch_cached("https://2mishnasaday.com/robots.txt", keep_full=True)
+    idx = "https://2mishnasaday.com/nach-index/"
+    html, final = fetch_cached(idx)
+    sefer_links = [(u, t) for u, t in content_links(html, idx) if t]
+    lesson_urls = []
+    for u, t in sefer_links:
+        h, f = fetch_cached(u)
+        if not h: continue
+        ls = content_links(h, f)
+        print(t, u, "->", len(ls), flush=True)
+        for lu, lt in ls:
+            if lu not in lesson_urls: lesson_urls.append(lu)
+    print("lesson urls", len(lesson_urls), "already", sum(1 for u in lesson_urls if u in manifest), flush=True)
+    for i, lu in enumerate(lesson_urls):
+        if out_of_time(): print("time budget reached at", i, flush=True); break
+        fetch_cached(lu)
+    if not out_of_time():
+        for sm in ["https://2mishnasaday.com/wp-sitemap.xml"]:
+            h, f = fetch_cached(sm, keep_full=True)
+            for loc in re.findall(r"<loc>([^<]+)</loc>", h or ""):
+                if loc.endswith(".xml"): fetch_cached(loc, keep_full=True)
+    if not os.path.exists(f"{OUT}/sefaria_shapes.json"):
+        books = ["Joshua","Judges","I Samuel","II Samuel","I Kings","II Kings","Isaiah","Jeremiah","Ezekiel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Psalms","Proverbs","Job","Song of Songs","Ruth","Lamentations","Ecclesiastes","Esther","Daniel","Ezra","Nehemiah","I Chronicles","II Chronicles"]
+        shapes = {}
+        for b in books:
+            rr = S.get("https://www.sefaria.org/api/shape/" + requests.utils.quote(b), timeout=30); time.sleep(0.3)
+            try: shapes[b] = rr.json()
+            except Exception: shapes[b] = {"error": rr.status_code}
+        json.dump(shapes, open(f"{OUT}/sefaria_shapes.json", "w"), indent=1)
+finally:
+    json.dump(manifest, open(MAN, "w"), indent=1)
+    print("saved", len(manifest), flush=True)
