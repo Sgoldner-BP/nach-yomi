@@ -89,6 +89,16 @@ try:
             h, f = fetch_cached(sm, keep_full=True)
             for loc in re.findall(r"<loc>([^<]+)</loc>", h or ""):
                 if loc.endswith(".xml"): fetch_cached(loc, keep_full=True)
+        NACH = re.compile(r"^/(yehoshua|shoftim|shmuel|melachim|yeshay|yirmiy|yechezk|hoshea|yoel|amos|ovad|yona|micha|nachum|chavak|tzef|chag|zechar|malach|tehil|mishl|iyov|shir|rus|ruth|eich|kohel|ester|daniel|ezra|nechem|divrei)", re.I)
+        extra = []
+        for u, e in list(manifest.items()):
+            if u.endswith(".xml") and e["status"] == 200:
+                for loc in re.findall(r"<loc>([^<]+)</loc>", open(f"{OUT}/{e['file']}", encoding="utf-8").read()):
+                    if not loc.endswith(".xml") and NACH.match(urlparse(loc).path) and loc not in extra: extra.append(loc)
+        print("sitemap nach pages", len(extra), "new", sum(1 for u in extra if u not in manifest), flush=True)
+        for u in extra:
+            if out_of_time(): break
+            if u not in manifest: fetch_cached(u)
     if not os.path.exists(f"{OUT}/sefaria_shapes.json"):
         books = ["Joshua","Judges","I Samuel","II Samuel","I Kings","II Kings","Isaiah","Jeremiah","Ezekiel","Hosea","Joel","Amos","Obadiah","Jonah","Micah","Nahum","Habakkuk","Zephaniah","Haggai","Zechariah","Malachi","Psalms","Proverbs","Job","Song of Songs","Ruth","Lamentations","Ecclesiastes","Esther","Daniel","Ezra","Nehemiah","I Chronicles","II Chronicles"]
         shapes = {}
