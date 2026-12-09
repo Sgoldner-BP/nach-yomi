@@ -590,6 +590,8 @@
     const PLAYBACK_KEY = STORAGE_KEY + '_playback';
     let catalogStored = false;
     let state = loadState();
+    // Older saves kept the lesson list inside the main state; move it out once.
+    if (!catalogStored) saveCatalog();
     let offlineIds = new Set();
     let currentBlobUrl = null;
     let activeTab = 'today';
@@ -680,6 +682,8 @@
         catalogStored = true;
       } catch (e) {
         catalogStored = false;
+        // Don't leave an older list behind to come back on the next launch.
+        try { localStorage.removeItem(CATALOG_KEY); } catch (_) {}
         console.warn('Could not save the lesson list:', e);
       }
       saveState();
@@ -771,6 +775,10 @@
           const oldIndex = oldCatalog.findIndex(l => l.id === state.currentLessonId);
           if (renamed.size) {
             state.completedIds = [...new Set(state.completedIds.map(id => renamed.get(id) || id))];
+            const savedSpot = readSavedPlayback();
+            if (savedSpot && renamed.has(savedSpot.id)) {
+              try { localStorage.setItem(PLAYBACK_KEY, JSON.stringify({ ...savedSpot, id: renamed.get(savedSpot.id) })); } catch (e) {}
+            }
           }
           if (renamed.size || outdated.length) await moveSavedAudio(renamed, outdated);
           // Keep the listener's place: their lesson; else the new lesson that
@@ -851,6 +859,7 @@
           resolve();
         };
         tx.onerror = (e) => reject(e.target.error);
+        tx.onabort = () => reject(tx.error || new Error('Saving was stopped'));
       });
     }
 
@@ -888,6 +897,7 @@
           drop.forEach(id => tx.objectStore(STORE_NAME).delete(id));
           tx.oncomplete = resolve;
           tx.onerror = e => reject(e.target.error);
+          tx.onabort = () => reject(tx.error || new Error('Saving was stopped'));
         });
         moves.forEach(([oldId]) => offlineIds.delete(oldId));
         drop.forEach(id => offlineIds.delete(id));
@@ -928,6 +938,7 @@
           resolve();
         };
         tx.onerror = (e) => reject(e.target.error);
+        tx.onabort = () => reject(tx.error || new Error('Saving was stopped'));
       });
     }
 
@@ -935,8 +946,8 @@
       return !!err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''));
     }
 
-    // Returns 'ok', 'blocked' (the site wouldn't send it), 'failed', 'full'
-    // (no room on the device) or 'cancelled'.
+    // Returns 'ok', 'blocked' (the site wouldn't send it), 'offline', 'failed',
+    // 'full' (no room on the device) or 'cancelled'.
     async function downloadLessonAudio(lesson, showCorsModalOnFail = true, bulkContext = null) {
       if (!lesson) return 'failed';
       if (!lesson.mp3Url) {
@@ -989,9 +1000,13 @@
           blob = await response.blob();
         }
       } catch (err) {
-        if (!bulkContext) banner.classList.add('hidden');
+        if (!bulkContext && !bulkRunning) banner.classList.add('hidden');
         if (bulkContext && bulkCancelled) return 'cancelled';
         console.warn('Download failed:', err);
+        if (navigator.onLine === false) {
+          if (showCorsModalOnFail) showToast("You're offline. Connect to the internet to download.");
+          return 'offline';
+        }
         if (err && err.httpStatus) {
           if (showCorsModalOnFail) showToast(`Couldn't download ${lesson.title} (the site answered ${err.httpStatus}).`, 4000);
           return 'failed';
@@ -1003,7 +1018,7 @@
       try {
         await saveAudioBlob(lesson.id, blob);
       } catch (err) {
-        if (!bulkContext) banner.classList.add('hidden');
+        if (!bulkContext && !bulkRunning) banner.classList.add('hidden');
         console.warn('Could not save audio:', err);
         if (isStorageFull(err)) {
           if (!bulkContext) showToast("Your device's storage is full, so this lesson wasn't saved. Free up space or remove saved lessons.", 5000);
@@ -1017,7 +1032,7 @@
       bannerBar.style.width = '100%';
 
       if (!bulkContext) {
-        setTimeout(() => banner.classList.add('hidden'), 800);
+        setTimeout(() => { if (!bulkRunning) banner.classList.add('hidden'); }, 800);
         showToast(`${lesson.title} saved offline ✓`);
         renderAll();
       }
@@ -1075,7 +1090,7 @@
           if (bulkCancelled) { stopReason = 'cancelled'; break; }
           const result = await downloadLessonAudio(withUrls[i], false, { current: i + 1, total: count });
           if (result === 'ok') successCount++;
-          else if (result === 'cancelled' || result === 'full') { stopReason = result; break; }
+          else if (result === 'cancelled' || result === 'full' || result === 'offline') { stopReason = result; break; }
           // If the very first one is refused, the site is refusing all of them.
           else if (result === 'blocked' && successCount === 0) { stopReason = 'blocked'; break; }
         }
@@ -1089,6 +1104,8 @@
 
       if (stopReason === 'blocked') {
         showToast("2mishnasaday.com doesn't let apps save its audio, so nothing was saved. Streaming still works online.", 6000);
+      } else if (stopReason === 'offline') {
+        showToast(`You're offline. Saved ${successCount} of ${count} lessons before stopping.`, 5000);
       } else if (stopReason === 'full') {
         showToast(`Your device's storage is full. Saved ${successCount} of ${count} lessons before stopping.`, 6000);
       } else if (stopReason === 'cancelled') {
@@ -1757,7 +1774,11 @@
 
       if (tab === 'index') {
         const current = getCurrentLesson();
-        if (current) expandedSefarim.add(current.sefer);
+        // Open the current sefer once; after that, respect what the person collapsed.
+        if (current && current.sefer !== autoOpenedSefer) {
+          expandedSefarim.add(current.sefer);
+          autoOpenedSefer = current.sefer;
+        }
         renderIndex();
         const row = document.getElementById('index-current-row');
         if (row) row.scrollIntoView({ block: 'center' });
@@ -1869,6 +1890,7 @@
     }
 
     const expandedSefarim = new Set();
+    let autoOpenedSefer = null;
 
     function toggleSeferOpen(sefer) {
       if (expandedSefarim.has(sefer)) expandedSefarim.delete(sefer);
@@ -2070,8 +2092,8 @@
       if (standalone && navigator.canShare && typeof File !== 'undefined') {
         const file = new File([blob], 'nach-yomi-daily.ics', { type: 'text/calendar' });
         if (navigator.canShare({ files: [file] })) {
+          showToast('Pick Calendar in the share sheet to add the daily reminder.', 5000);
           navigator.share({ files: [file], title: 'Daily Nach Yomi' })
-            .then(() => showToast('Choose Calendar to add the daily reminder.'))
             .catch(err => { if (err && err.name !== 'AbortError') showToast('Could not open the share sheet.'); });
           return;
         }

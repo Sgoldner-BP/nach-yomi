@@ -539,16 +539,19 @@ def overlaps(a, b):
 
 def check_request(method, url, **kw):
     """One request for the final check, tried up to three times when the
-    connection fails or the server has a passing error (5xx)."""
+    connection fails or the server has a passing error (5xx). Requests to
+    2mishnasaday.com keep the site's 10-second Crawl-delay between them."""
+    pause = DELAY_SECONDS if on_site(url) else 5
     r = None
     for attempt in range(3):
+        if attempt:
+            time.sleep(pause * attempt)
         try:
             r = session.request(method, url, timeout=30, **kw)
             if r.status_code < 500:
                 return r
         except requests.RequestException as e:
             print(f"retry {url}: {e}", flush=True)
-        time.sleep(5 * (attempt + 1))
     return r
 
 
@@ -556,6 +559,8 @@ def audio_opens(url):
     r = check_request("HEAD", url, allow_redirects=True)
     if r is not None and r.status_code in (403, 405, 501):
         # Some servers don't answer HEAD; ask for the first byte instead.
+        if on_site(url):
+            time.sleep(DELAY_SECONDS)
         r = check_request("GET", url, allow_redirects=True, stream=True,
                           headers={"Range": "bytes=0-0"})
         if r is not None:
