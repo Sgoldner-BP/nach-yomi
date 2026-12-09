@@ -34,17 +34,27 @@ jobs:
         run: pip install requests beautifulsoup4
 
       - name: Build the lesson list
+        id: build
         timeout-minutes: 105
         run: python scrape.py
 
       - name: Save the lesson list
         # Runs even when the build stopped, so the pages read so far are kept
-        # for next time. nach_catalog.json only changes after a good build.
+        # for next time. The lesson list and its report are saved only after a
+        # good build, so the app never gets a half-finished list.
         if: always()
+        env:
+          BUILD_OK: ${{ steps.build.outcome == 'success' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          for f in nach_catalog.json lesson_pages.json scrape_report.txt; do
+          files="lesson_pages.json"
+          if [ "$BUILD_OK" = "true" ]; then
+            files="$files nach_catalog.json scrape_report.txt"
+          else
+            git checkout -- nach_catalog.json 2>/dev/null || true
+          fi
+          for f in $files; do
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if git diff --staged --quiet; then

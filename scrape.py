@@ -41,6 +41,7 @@ PAGES_FILE = "lesson_pages.json"   # what each lesson page said last time we rea
 REPORT_FILE = "scrape_report.txt"
 REFRESH_PER_RUN = 150        # older lesson pages re-read each run (about 25 minutes)
 TIME_BUDGET = 80 * 60        # stop reading pages after this many seconds
+REFRESH_MINUTES = 35         # re-read older pages only this long, so new lessons always get the rest
 START = time.time()
 TODAY = date.today().isoformat()
 # For offline testing only: a folder of saved pages with a manifest.json
@@ -536,6 +537,33 @@ def overlaps(a, b):
     return not ((a[2], a[3]) < (b[0], b[1]) or (b[2], b[3]) < (a[0], a[1]))
 
 
+def check_request(method, url, **kw):
+    """One request for the final check, tried up to three times when the
+    connection fails or the server has a passing error (5xx)."""
+    r = None
+    for attempt in range(3):
+        try:
+            r = session.request(method, url, timeout=30, **kw)
+            if r.status_code < 500:
+                return r
+        except requests.RequestException as e:
+            print(f"retry {url}: {e}", flush=True)
+        time.sleep(5 * (attempt + 1))
+    return r
+
+
+def audio_opens(url):
+    r = check_request("HEAD", url, allow_redirects=True)
+    if r is not None and r.status_code in (403, 405, 501):
+        # Some servers don't answer HEAD; ask for the first byte instead.
+        r = check_request("GET", url, allow_redirects=True, stream=True,
+                          headers={"Range": "bytes=0-0"})
+        if r is not None:
+            r.close()
+    return (r is not None and r.status_code in (200, 206)
+            and "html" not in r.headers.get("Content-Type", ""))
+
+
 def spot_check(catalog):
     """Open a sample of the finished list the way the app will: the Sefaria
     text and the audio of the first and last lesson of each sefer, and one
@@ -556,20 +584,16 @@ def spot_check(catalog):
             stop("ran out of time during the final check. Run it again; it picks up where it stopped.")
         if e["sefariaRef"]:
             try:
-                r = session.get("https://www.sefaria.org/api/v3/texts/" + quote(e["sefariaRef"])
-                                + "?version=hebrew&return_format=text_only", timeout=30)
-                versions = (r.json().get("versions") or []) if r.status_code == 200 else []
+                r = check_request("GET", "https://www.sefaria.org/api/v3/texts/" + quote(e["sefariaRef"])
+                                  + "?version=hebrew&return_format=text_only")
+                versions = (r.json().get("versions") or []) if r is not None and r.status_code == 200 else []
                 ok = bool(versions and versions[0].get("text"))
-            except (requests.RequestException, ValueError):
+            except ValueError:
                 ok = False
             time.sleep(0.2)
             if not ok:
                 problems.append(f"Sefaria returned no text for {e['sefariaRef']} ({e['title']})")
-        try:
-            r = session.head(e["mp3Url"], timeout=30, allow_redirects=True)
-            ok = r.status_code == 200 and "html" not in r.headers.get("Content-Type", "")
-        except requests.RequestException:
-            ok = False
+        ok = audio_opens(e["mp3Url"])
         time.sleep(DELAY_SECONDS)
         if not ok:
             problems.append(f"Audio didn't open: {e['mp3Url']} ({e['title']})")
@@ -652,8 +676,12 @@ def main():
         if key in pages_now:
             return pages_now[key]
         cached = known_pages.get(key)
-        out_of_time = time.time() - START > TIME_BUDGET
-        if cached is not None and (key not in due or out_of_time):
+        elapsed = time.time() - START
+        out_of_time = elapsed > TIME_BUDGET
+        # Re-reading older pages stops after REFRESH_MINUTES, so a run that
+        # refreshes a lot still has time left for lessons the site just added.
+        refresh_over = elapsed > REFRESH_MINUTES * 60
+        if cached is not None and (key not in due or out_of_time or refresh_over):
             page = cached
         elif out_of_time and not HTML_CACHE:
             stop("ran out of time reading new lesson pages. Run it again; it picks up where it stopped.")

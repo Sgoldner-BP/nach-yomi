@@ -144,6 +144,7 @@
       <div class="flex items-center justify-between gap-2 text-xs font-medium mb-1">
         <span id="download-banner-text" class="truncate">Keep your screen open while downloading...</span>
         <span id="download-banner-pct" class="flex-none font-mono">0%</span>
+        <button id="download-cancel" type="button" onclick="cancelBulkDownload()" class="hidden flex-none min-h-[32px] px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold">Cancel</button>
       </div>
       <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
         <div id="download-banner-bar" class="h-full bg-brand transition-all duration-200" style="width: 0%"></div>
@@ -200,7 +201,7 @@
         </div>
 
         <!-- Reader Controls Toolbar -->
-        <div class="bg-card rounded-2xl p-2.5 shadow-sm border border-sand space-y-2">
+        <div id="reader-toolbar" class="bg-card rounded-2xl p-2.5 shadow-sm border border-sand space-y-2">
           <!-- Row 1: Text & Font Controls -->
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5">
@@ -492,7 +493,7 @@
         </div>
 
         <div id="mp3-cors-notice" class="hidden bg-peakSoft border border-orange-200 rounded-xl p-3 text-xs text-ink leading-relaxed">
-          <strong class="text-peak">Offline download blocked by server (CORS):</strong> Direct streaming still works normally when online. To save this lesson for offline listening, upload a local MP3 file below.
+          <strong class="text-peak">Couldn't save this lesson offline.</strong> 2mishnasaday.com doesn't let apps save its audio, so the download button can't work for now. Streaming still works whenever you're online. To keep this lesson on your phone, save an MP3 file from your device below.
         </div>
 
         <div class="space-y-2">
@@ -509,6 +510,7 @@
         <div class="border-t border-sand pt-3 space-y-2">
           <label for="local-mp3-file" class="block text-xs font-semibold text-muted">Or Save Local MP3 File Offline (IndexedDB)</label>
           <input id="local-mp3-file" type="file" accept="audio/*" onchange="handleLocalMp3Upload(event)" class="block w-full text-xs text-muted file:mr-3 file:py-2.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brandSoft file:text-brand hover:file:bg-sky-100" />
+          <button id="btn-remove-offline" type="button" onclick="removeOfflineFromModal()" class="hidden min-h-[40px] text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">Remove saved audio from this device</button>
         </div>
       </div>
     </div>
@@ -582,20 +584,43 @@
       { id: 'melachim1-1-1-14', sefer: 'Melachim I', title: 'Melachim I 1:1–14', sefariaRef: 'I Kings 1:1-14', mp3Url: '' }
     ];
 
+    // The lesson list is large, so it is stored under its own key and only
+    // written when it changes; everyday taps save only progress and settings.
+    const CATALOG_KEY = STORAGE_KEY + '_catalog';
+    const PLAYBACK_KEY = STORAGE_KEY + '_playback';
+    let catalogStored = false;
     let state = loadState();
     let offlineIds = new Set();
     let currentBlobUrl = null;
     let activeTab = 'today';
     let modalLessonId = null;
     const PLAYBACK_SPEEDS = [1, 1.25, 1.5, 1.75, 2];
-    let speedIndex = 0;
+    let speedIndex = Math.min(PLAYBACK_SPEEDS.length - 1, Math.max(0, state.settings.playbackSpeedIndex || 0));
+
+    function loadStoredCatalog() {
+      try {
+        const rawCat = localStorage.getItem(CATALOG_KEY);
+        if (rawCat) {
+          const c = JSON.parse(rawCat);
+          if (Array.isArray(c) && c.length) {
+            catalogStored = true;
+            return c;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load the lesson list from localStorage:', e);
+      }
+      return null;
+    }
 
     function loadState() {
+      const storedCatalog = loadStoredCatalog();
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          const catalog = Array.isArray(parsed.catalog) && parsed.catalog.length ? parsed.catalog : [...DEFAULT_CATALOG];
+          const catalog = storedCatalog
+            || (Array.isArray(parsed.catalog) && parsed.catalog.length ? parsed.catalog : [...DEFAULT_CATALOG]);
           const validCurrent = catalog.some(l => l.id === parsed.currentLessonId) ? parsed.currentLessonId : catalog[0].id;
           const savedSettings = parsed.settings || {};
           let enabledMeforshim = Array.isArray(savedSettings.enabledMeforshim)
@@ -613,17 +638,19 @@
               enabledMeforshim,
               fontSize: savedSettings.fontSize || 21,
               reminderTime: savedSettings.reminderTime || '08:00',
-              reminderDuration: savedSettings.reminderDuration || 10
+              reminderDuration: savedSettings.reminderDuration || 10,
+              playbackSpeedIndex: Number.isInteger(savedSettings.playbackSpeedIndex) ? savedSettings.playbackSpeedIndex : 0
             }
           };
         }
       } catch (e) {
         console.warn('Could not load state from localStorage:', e);
       }
+      const catalog = storedCatalog || [...DEFAULT_CATALOG];
       return {
-        catalog: [...DEFAULT_CATALOG],
+        catalog,
         completedIds: [],
-        currentLessonId: DEFAULT_CATALOG[0].id,
+        currentLessonId: catalog[0].id,
         streak: { count: 0, lastDate: null },
         settings: {
           showHebrew: true,
@@ -631,17 +658,40 @@
           enabledMeforshim: [],
           fontSize: 21,
           reminderTime: '08:00',
-          reminderDuration: 10
+          reminderDuration: 10,
+          playbackSpeedIndex: 0
         }
       };
     }
 
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const { catalog, ...rest } = state;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(catalogStored ? rest : state));
       } catch (e) {
         console.warn('Could not save state:', e);
       }
+    }
+
+    // Call after the lesson list itself changes.
+    function saveCatalog() {
+      try {
+        localStorage.setItem(CATALOG_KEY, JSON.stringify(state.catalog));
+        catalogStored = true;
+      } catch (e) {
+        catalogStored = false;
+        console.warn('Could not save the lesson list:', e);
+      }
+      saveState();
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // For a value placed inside '...' in an onclick attribute.
+    function jsArg(s) {
+      return escapeHtml(String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
     }
 
     function getCurrentLesson() {
@@ -664,6 +714,12 @@
         sefariaRef: item.sefariaRef || '',
         mp3Url: item.mp3Url || ''
       }));
+    }
+
+    // Compares audio by its path, so http/https and www don't matter.
+    function audioKey(u) {
+      if (!u) return '';
+      try { return new URL(u).pathname.toLowerCase(); } catch { return String(u).toLowerCase(); }
     }
 
     async function syncCatalogFromHost(silent = true) {
@@ -693,11 +749,8 @@
         if (!silent || !currentHasMp3 || signature(merged) !== signature(state.catalog)) {
           // A lesson whose id changed (for example a corrected pasuk range) keeps
           // its progress and saved audio: match old and new by the audio file.
-          // Compare audio by its path, so http/https and www don't matter.
-          const audioKey = u => {
-            if (!u) return '';
-            try { return new URL(u).pathname.toLowerCase(); } catch { return u.toLowerCase(); }
-          };
+          const prevLesson = getCurrentLesson();
+          const prevRef = prevLesson ? prevLesson.sefariaRef : '';
           const newIdByMp3 = new Map(merged.filter(l => l.mp3Url).map(l => [audioKey(l.mp3Url), l.id]));
           const renamed = new Map();
           state.catalog.forEach(l => {
@@ -740,10 +793,18 @@
           state.catalog = merged;
           state.currentLessonId = nextId || (merged.some(l => l.id === state.currentLessonId)
             ? state.currentLessonId : merged[0].id);
-          saveState();
+          saveCatalog();
           renderAll();
-          loadCurrentLessonText();
-          loadAudioForCurrentLesson();
+          const nowLesson = getCurrentLesson();
+          if (!nowLesson || nowLesson.sefariaRef !== prevRef) loadCurrentLessonText();
+          // Keep playing if the listener's lesson still has the same recording.
+          if (nowLesson && audioLessonId && audioLessonId === (prevLesson && prevLesson.id)
+              && audioKey(nowLesson.mp3Url) && audioKey(nowLesson.mp3Url) === audioKey(prevLesson.mp3Url)) {
+            audioLessonId = nowLesson.id;
+            setupMediaSession(nowLesson);
+          } else {
+            loadAudioForCurrentLesson();
+          }
           showToast(`Synced ${merged.length} lessons from GitHub ✓`);
         }
         return true;
@@ -853,14 +914,37 @@
       });
     }
 
+    let bulkRunning = false;
+    let bulkCancelled = false;
+    let bulkAbort = null;
+
+    function deleteAudioBlob(lessonId) {
+      return new Promise((resolve, reject) => {
+        if (!db) return reject(new Error('Database not initialized'));
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(lessonId);
+        tx.oncomplete = () => {
+          offlineIds.delete(lessonId);
+          resolve();
+        };
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function isStorageFull(err) {
+      return !!err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''));
+    }
+
+    // Returns 'ok', 'blocked' (the site wouldn't send it), 'failed', 'full'
+    // (no room on the device) or 'cancelled'.
     async function downloadLessonAudio(lesson, showCorsModalOnFail = true, bulkContext = null) {
-      if (!lesson) return false;
+      if (!lesson) return 'failed';
       if (!lesson.mp3Url) {
         if (showCorsModalOnFail) {
           showToast('Add an MP3 URL first to download.');
           openMp3Modal(lesson.id, false);
         }
-        return false;
+        return 'failed';
       }
 
       const banner = document.getElementById('download-banner');
@@ -874,13 +958,17 @@
       bannerPct.textContent = '10%';
       bannerBar.style.width = '10%';
 
+      let blob;
       try {
-        const response = await fetch(lesson.mp3Url, { mode: 'cors' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const response = await fetch(lesson.mp3Url, { mode: 'cors', signal: bulkContext && bulkAbort ? bulkAbort.signal : undefined });
+        if (!response.ok) {
+          const err = new Error(`HTTP ${response.status}`);
+          err.httpStatus = response.status;
+          throw err;
+        }
 
         const contentLength = +response.headers.get('Content-Length') || 0;
         const reader = response.body ? response.body.getReader() : null;
-        let blob;
 
         if (reader && contentLength) {
           const chunks = [];
@@ -900,31 +988,44 @@
           bannerBar.style.width = '50%';
           blob = await response.blob();
         }
-
-        await saveAudioBlob(lesson.id, blob);
-        bannerPct.textContent = '100%';
-        bannerBar.style.width = '100%';
-
-        if (!bulkContext) {
-          setTimeout(() => banner.classList.add('hidden'), 800);
-          showToast(`${lesson.title} saved offline ✓`);
-        }
-
-        renderAll();
-        if (lesson.id === state.currentLessonId) {
-          loadAudioForCurrentLesson();
-        }
-        return true;
       } catch (err) {
-        if (!bulkContext) {
-          banner.classList.add('hidden');
+        if (!bulkContext) banner.classList.add('hidden');
+        if (bulkContext && bulkCancelled) return 'cancelled';
+        console.warn('Download failed:', err);
+        if (err && err.httpStatus) {
+          if (showCorsModalOnFail) showToast(`Couldn't download ${lesson.title} (the site answered ${err.httpStatus}).`, 4000);
+          return 'failed';
         }
-        console.warn('Download failed (likely CORS):', err);
-        if (showCorsModalOnFail) {
-          openMp3Modal(lesson.id, true);
-        }
-        return false;
+        if (showCorsModalOnFail) openMp3Modal(lesson.id, true);
+        return 'blocked';
       }
+
+      try {
+        await saveAudioBlob(lesson.id, blob);
+      } catch (err) {
+        if (!bulkContext) banner.classList.add('hidden');
+        console.warn('Could not save audio:', err);
+        if (isStorageFull(err)) {
+          if (!bulkContext) showToast("Your device's storage is full, so this lesson wasn't saved. Free up space or remove saved lessons.", 5000);
+          return 'full';
+        }
+        if (!bulkContext) showToast('Could not save the audio on this device.');
+        return 'failed';
+      }
+
+      bannerPct.textContent = '100%';
+      bannerBar.style.width = '100%';
+
+      if (!bulkContext) {
+        setTimeout(() => banner.classList.add('hidden'), 800);
+        showToast(`${lesson.title} saved offline ✓`);
+        renderAll();
+      }
+      // Switch to the saved copy, but never cut off audio that's playing.
+      if (lesson.id === state.currentLessonId && audioEl.paused) {
+        loadAudioForCurrentLesson();
+      }
+      return 'ok';
     }
 
     async function downloadCurrentLesson() {
@@ -937,7 +1038,16 @@
       if (lesson) await downloadLessonAudio(lesson, true);
     }
 
+    function cancelBulkDownload() {
+      bulkCancelled = true;
+      if (bulkAbort) bulkAbort.abort();
+    }
+
     async function downloadAllInSefer(seferName) {
+      if (bulkRunning) {
+        showToast('A download is already running. Cancel it first to start another.');
+        return;
+      }
       const lessons = state.catalog.filter(l => l.sefer === seferName && !offlineIds.has(l.id));
       if (!lessons.length) {
         showToast(`All lessons in ${seferName} are already offline.`);
@@ -948,21 +1058,43 @@
         showToast(`No MP3 URLs set for ${seferName} yet.`);
         return;
       }
-
-      let successCount = 0;
-      let corsFailed = false;
-      for (let i = 0; i < withUrls.length; i++) {
-        const ok = await downloadLessonAudio(withUrls[i], false, { current: i + 1, total: withUrls.length });
-        if (ok) successCount++;
-        else corsFailed = true;
+      const count = withUrls.length;
+      if (!window.confirm(`Save ${count} lesson${count === 1 ? '' : 's'} from Sefer ${seferName} on this device? This uses storage space, and the app has to stay open until it finishes.`)) {
+        return;
       }
 
-      document.getElementById('download-banner').classList.add('hidden');
+      bulkRunning = true;
+      bulkCancelled = false;
+      bulkAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      document.getElementById('download-cancel').classList.remove('hidden');
 
-      if (corsFailed && successCount === 0) {
-        showToast('Server blocked bulk download (CORS). Streaming still works, or upload MP3s individually.', 4500);
+      let successCount = 0;
+      let stopReason = '';
+      try {
+        for (let i = 0; i < count; i++) {
+          if (bulkCancelled) { stopReason = 'cancelled'; break; }
+          const result = await downloadLessonAudio(withUrls[i], false, { current: i + 1, total: count });
+          if (result === 'ok') successCount++;
+          else if (result === 'cancelled' || result === 'full') { stopReason = result; break; }
+          // If the very first one is refused, the site is refusing all of them.
+          else if (result === 'blocked' && successCount === 0) { stopReason = 'blocked'; break; }
+        }
+      } finally {
+        bulkRunning = false;
+        bulkAbort = null;
+        document.getElementById('download-cancel').classList.add('hidden');
+        document.getElementById('download-banner').classList.add('hidden');
+        renderAll();
+      }
+
+      if (stopReason === 'blocked') {
+        showToast("2mishnasaday.com doesn't let apps save its audio, so nothing was saved. Streaming still works online.", 6000);
+      } else if (stopReason === 'full') {
+        showToast(`Your device's storage is full. Saved ${successCount} of ${count} lessons before stopping.`, 6000);
+      } else if (stopReason === 'cancelled') {
+        showToast(`Stopped. Saved ${successCount} of ${count} lessons.`);
       } else {
-        showToast(`Downloaded ${successCount} of ${withUrls.length} lessons in ${seferName}.`);
+        showToast(`Saved ${successCount} of ${count} lessons in ${seferName}.`);
       }
     }
 
@@ -1057,7 +1189,21 @@
       }));
     }
 
-    function normalizeCommentaryByVerse(rawHe, rawEn, verseCount, crossPerek = false) {
+    // How many pesukim of each perek the lesson covers, read from "perek:pasuk"
+    // labels. Null when the lesson stays inside one perek.
+    function perekCountsFromPesukim(pesukim) {
+      const counts = [];
+      let last = null;
+      for (const p of pesukim || []) {
+        const m = String(p.verse).match(/^(\d+):/);
+        if (!m) return null;
+        if (m[1] !== last) { counts.push(0); last = m[1]; }
+        counts[counts.length - 1]++;
+      }
+      return counts.length > 1 ? counts : null;
+    }
+
+    function normalizeCommentaryByVerse(rawHe, rawEn, verseCount, crossPerek = false, perekCounts = null) {
       const normalizeSide = (raw) => {
         if (!raw) return Array.from({ length: verseCount }, () => []);
         if (typeof raw === 'string') {
@@ -1067,8 +1213,17 @@
           return arr;
         }
         if (Array.isArray(raw)) {
-          // A lesson that runs into the next perek comes back grouped by perek.
-          if (crossPerek && raw.length > 1 && raw.every(Array.isArray)) {
+          // A lesson that runs into the next perek comes back grouped by perek,
+          // and Sefaria leaves out empty pesukim at the end of each group. Line
+          // each group up with the pesukim it covers so comments stay on their pasuk.
+          if (perekCounts && raw.length <= perekCounts.length && raw.every(Array.isArray)) {
+            const lined = [];
+            perekCounts.forEach((n, k) => {
+              const part = Array.isArray(raw[k]) ? raw[k] : [];
+              for (let i = 0; i < n; i++) lined.push(part[i]);
+            });
+            raw = lined;
+          } else if (crossPerek && raw.length > 1 && raw.every(Array.isArray)) {
             raw = raw.flat(1);
           }
           if (verseCount === 1 && !Array.isArray(raw[0])) {
@@ -1090,7 +1245,8 @@
       }));
     }
 
-    async function fetchMefareshWithFallback(mefaresh, sefariaRef, verseCount) {
+    async function fetchMefareshWithFallback(mefaresh, sefariaRef, pesukim) {
+      const verseCount = pesukim.length;
       const fullRef = `${mefaresh.prefix}${sefariaRef}`;
       let rawHe = null;
       let rawEn = null;
@@ -1127,7 +1283,8 @@
       }
 
       const crossPerek = /\d+:\d+-\d+:\d+$/.test(sefariaRef);
-      const normalized = normalizeCommentaryByVerse(rawHe, rawEn, verseCount, crossPerek);
+      const normalized = normalizeCommentaryByVerse(rawHe, rawEn, verseCount, crossPerek,
+        crossPerek ? perekCountsFromPesukim(pesukim) : null);
       const hasAny = normalized.some(v => v.he.length > 0 || v.en.length > 0);
       return { byVerse: normalized, hasAny };
     }
@@ -1137,10 +1294,21 @@
       const container = document.getElementById('sefaria-container');
       const loadingBar = document.getElementById('mefaresh-loading');
 
+      const toolbar = document.getElementById('reader-toolbar');
+      if (!forceRenderOnly) loadingBar.classList.add('hidden');
+
       if (!lesson || !lesson.sefariaRef) {
-        container.innerHTML = `<div class="bg-card rounded-2xl p-5 border border-sand text-xs text-muted text-center">No Sefaria reference linked for this lesson.</div>`;
+        toolbar.classList.add('hidden');
+        loadingBar.classList.add('hidden');
+        container.innerHTML = lesson
+          ? `<div class="bg-card rounded-2xl p-5 border border-sand text-center space-y-1.5">
+               <p class="text-sm font-semibold text-ink">This is an audio introduction</p>
+               <p class="text-xs text-muted">There's no text to follow along with. Press play below to listen.</p>
+             </div>`
+          : '';
         return;
       }
+      toolbar.classList.remove('hidden');
 
       const ref = lesson.sefariaRef;
 
@@ -1148,12 +1316,14 @@
         container.innerHTML = `
           <div class="bg-card rounded-2xl p-6 border border-sand text-center space-y-2">
             <div class="inline-block w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin"></div>
-            <p class="text-xs text-muted font-medium">Loading ${ref} from Sefaria...</p>
+            <p class="text-xs text-muted font-medium">Loading ${escapeHtml(ref)} from Sefaria...</p>
           </div>
         `;
         try {
           sefariaCache[ref] = await fetchMainTextWithFallback(ref);
         } catch (err) {
+          // The reader may have moved to another lesson while this loaded.
+          if (getCurrentLesson()?.sefariaRef !== ref) return;
           container.innerHTML = `
             <div class="bg-card rounded-2xl p-5 border border-sand text-center space-y-2">
               <p class="text-sm font-semibold text-ink">Couldn't load text from Sefaria</p>
@@ -1163,6 +1333,7 @@
           `;
           return;
         }
+        if (getCurrentLesson()?.sefariaRef !== ref) return;
       }
 
       const pesukim = sefariaCache[ref];
@@ -1183,13 +1354,13 @@
 
         await Promise.all(
           missingMeforshim.map(async (m) => {
-            const result = await fetchMefareshWithFallback(m, ref, pesukim.length);
+            const result = await fetchMefareshWithFallback(m, ref, pesukim);
             sefariaCache[`${m.key}::${ref}`] = result;
           })
         );
 
-        loadingBar.classList.add('hidden');
         if (getCurrentLesson()?.sefariaRef === ref) {
+          loadingBar.classList.add('hidden');
           renderPesukim(ref, pesukim);
         }
       }
@@ -1244,12 +1415,12 @@
               </div>
               ${heComments.map(c => `
                 <p dir="rtl" class="font-hebrew text-ink text-right leading-relaxed break-words" style="font-size: ${Math.max(15, fontSize - 3)}px;">
-                  ${c}
+                  ${escapeHtml(c)}
                 </p>
               `).join('')}
               ${enComments.map(c => `
                 <p dir="ltr" class="text-ink/85 leading-relaxed break-words border-t border-sand/80 pt-1.5" style="font-size: ${Math.max(13, fontSize - 6)}px;">
-                  ${c}
+                  ${escapeHtml(c)}
                 </p>
               `).join('')}
             </div>
@@ -1259,16 +1430,16 @@
         return `
           <article class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-2.5 overflow-hidden">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] font-bold text-brand bg-brandSoft px-2 py-0.5 rounded-md">Pasuk ${p.verse}</span>
+              <span class="text-[11px] font-bold text-brand bg-brandSoft px-2 py-0.5 rounded-md">Pasuk ${escapeHtml(p.verse)}</span>
             </div>
             ${showHebrew && p.hebrew ? `
               <p dir="rtl" class="font-hebrew text-ink leading-relaxed text-right break-words" style="font-size: ${fontSize}px;">
-                ${p.hebrew}
+                ${escapeHtml(p.hebrew)}
               </p>
             ` : ''}
             ${showEnglish && p.english ? `
               <p dir="ltr" class="text-ink/85 leading-relaxed break-words" style="font-size: ${Math.max(13, fontSize - 6)}px;">
-                ${p.english}
+                ${escapeHtml(p.english)}
               </p>
             ` : ''}
             ${!showHebrew && !showEnglish ? `
@@ -1288,9 +1459,44 @@
     const audioEl = document.getElementById('audio-el');
     const scrubber = document.getElementById('audio-scrubber');
 
+    // Which lesson the player holds, where to pick up when its audio is ready,
+    // and whether the person is dragging the progress bar.
+    let audioLessonId = null;
+    let resumeAt = 0;
+    let scrubbing = false;
+    let audioLoadSeq = 0;
+    let lastPlaybackSave = 0;
+
+    function readSavedPlayback() {
+      try { return JSON.parse(localStorage.getItem(PLAYBACK_KEY) || 'null'); } catch (e) { return null; }
+    }
+
+    function savePlayback() {
+      // Nothing to save until the audio is ready and any saved spot is restored.
+      if (!audioLessonId || audioEl.readyState < 1 || resumeAt) return;
+      try {
+        localStorage.setItem(PLAYBACK_KEY, JSON.stringify({ id: audioLessonId, t: Math.floor(audioEl.currentTime) }));
+      } catch (e) {}
+      lastPlaybackSave = Date.now();
+    }
+
+    function updatePositionState() {
+      if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+      if (!audioEl.duration || !isFinite(audioEl.duration)) return;
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: audioEl.duration,
+          playbackRate: audioEl.playbackRate,
+          position: Math.min(audioEl.currentTime, audioEl.duration)
+        });
+      } catch (e) {}
+    }
+
     async function loadAudioForCurrentLesson() {
       const lesson = getCurrentLesson();
       if (!lesson) return;
+      const seq = ++audioLoadSeq;
+      audioLessonId = null;
 
       scrubber.value = 0;
       document.getElementById('audio-current-time').textContent = '0:00';
@@ -1301,19 +1507,25 @@
         currentBlobUrl = null;
       }
 
-      const offlineBlob = await getAudioBlob(lesson.id);
+      const offlineBlob = await getAudioBlob(lesson.id).catch(() => null);
+      // A newer load started while this one waited; let that one finish.
+      if (seq !== audioLoadSeq) return;
+      const saved = readSavedPlayback();
+      resumeAt = saved && saved.id === lesson.id && saved.t > 0 ? saved.t : 0;
       const noMp3El = document.getElementById('player-no-mp3');
       const controlsEl = document.getElementById('player-controls-wrap');
       const sourceLabel = document.getElementById('player-source-label');
 
       if (offlineBlob) {
         currentBlobUrl = URL.createObjectURL(offlineBlob);
+        audioLessonId = lesson.id;
         audioEl.src = currentBlobUrl;
         noMp3El.classList.add('hidden');
         controlsEl.classList.remove('hidden');
         sourceLabel.textContent = 'Offline ✓';
         sourceLabel.className = 'w-14 text-right text-[10px] font-bold text-emerald-400';
       } else if (lesson.mp3Url) {
+        audioLessonId = lesson.id;
         audioEl.src = lesson.mp3Url;
         noMp3El.classList.add('hidden');
         controlsEl.classList.remove('hidden');
@@ -1325,8 +1537,10 @@
         audioEl.load();
         noMp3El.classList.remove('hidden');
         controlsEl.classList.add('hidden');
+        resumeAt = 0;
       }
 
+      audioEl.defaultPlaybackRate = PLAYBACK_SPEEDS[speedIndex];
       audioEl.playbackRate = PLAYBACK_SPEEDS[speedIndex];
       updatePlayPauseUI();
       setupMediaSession(lesson);
@@ -1356,6 +1570,15 @@
       } catch (e) {
         console.warn('MediaSession setup skipped:', e);
       }
+      // Dragging on the lock screen. Some browsers don't offer it, so it's tried on its own.
+      try {
+        navigator.mediaSession.setActionHandler('seekto', (details) => {
+          if (!details || typeof details.seekTime !== 'number') return;
+          if (!audioEl.duration || !isFinite(audioEl.duration)) return;
+          audioEl.currentTime = Math.max(0, Math.min(audioEl.duration, details.seekTime));
+          updatePositionState();
+        });
+      } catch (e) {}
     }
 
     function togglePlayPause() {
@@ -1378,8 +1601,11 @@
     function cyclePlaybackSpeed() {
       speedIndex = (speedIndex + 1) % PLAYBACK_SPEEDS.length;
       const speed = PLAYBACK_SPEEDS[speedIndex];
+      audioEl.defaultPlaybackRate = speed;
       audioEl.playbackRate = speed;
       document.getElementById('btn-speed').textContent = `${speed}x`;
+      state.settings.playbackSpeedIndex = speedIndex;
+      saveState();
     }
 
     function formatTime(sec) {
@@ -1395,18 +1621,34 @@
       icon.className = audioEl.paused ? 'text-base leading-none ml-0.5' : 'text-xs leading-none';
     }
 
-    audioEl.addEventListener('play', updatePlayPauseUI);
-    audioEl.addEventListener('pause', updatePlayPauseUI);
+    audioEl.addEventListener('play', () => { updatePlayPauseUI(); updatePositionState(); });
+    audioEl.addEventListener('pause', () => { updatePlayPauseUI(); savePlayback(); });
     audioEl.addEventListener('timeupdate', () => {
-      document.getElementById('audio-current-time').textContent = formatTime(audioEl.currentTime);
-      if (audioEl.duration && isFinite(audioEl.duration)) {
-        scrubber.value = (audioEl.currentTime / audioEl.duration) * 100;
+      if (!scrubbing) {
+        document.getElementById('audio-current-time').textContent = formatTime(audioEl.currentTime);
+        if (audioEl.duration && isFinite(audioEl.duration)) {
+          scrubber.value = (audioEl.currentTime / audioEl.duration) * 100;
+        }
       }
+      if (!audioEl.paused && Date.now() - lastPlaybackSave > 5000) savePlayback();
     });
     audioEl.addEventListener('loadedmetadata', () => {
       document.getElementById('audio-duration').textContent = formatTime(audioEl.duration);
+      // Pick up where the person left off, unless that was the very end.
+      if (resumeAt && isFinite(audioEl.duration) && resumeAt < audioEl.duration - 5) {
+        audioEl.currentTime = resumeAt;
+      }
+      resumeAt = 0;
+      updatePositionState();
+    });
+    audioEl.addEventListener('ratechange', updatePositionState);
+    audioEl.addEventListener('seeked', updatePositionState);
+    window.addEventListener('pagehide', savePlayback);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') savePlayback();
     });
     audioEl.addEventListener('ended', () => {
+      try { localStorage.removeItem(PLAYBACK_KEY); } catch (e) {}
       updatePlayPauseUI();
       const lesson = getCurrentLesson();
       if (lesson && !state.completedIds.includes(lesson.id)) {
@@ -1415,9 +1657,20 @@
       document.getElementById('lesson-complete-banner').classList.remove('hidden');
     });
 
+    // While the bar is being dragged, playback updates don't pull it back.
+    const startScrub = () => { scrubbing = true; };
+    const endScrub = () => { scrubbing = false; };
+    scrubber.addEventListener('pointerdown', startScrub);
+    scrubber.addEventListener('touchstart', startScrub, { passive: true });
+    scrubber.addEventListener('pointerup', endScrub);
+    scrubber.addEventListener('pointercancel', endScrub);
+    scrubber.addEventListener('touchend', endScrub);
+    scrubber.addEventListener('change', endScrub);
     scrubber.addEventListener('input', () => {
       if (audioEl.duration && isFinite(audioEl.duration)) {
-        audioEl.currentTime = (scrubber.value / 100) * audioEl.duration;
+        const target = (scrubber.value / 100) * audioEl.duration;
+        document.getElementById('audio-current-time').textContent = formatTime(target);
+        audioEl.currentTime = target;
       }
     });
 
@@ -1501,6 +1754,14 @@
 
       document.getElementById('sticky-player').classList.toggle('hidden', tab !== 'today');
       document.getElementById('main-scroll').scrollTop = 0;
+
+      if (tab === 'index') {
+        const current = getCurrentLesson();
+        if (current) expandedSefarim.add(current.sefer);
+        renderIndex();
+        const row = document.getElementById('index-current-row');
+        if (row) row.scrollIntoView({ block: 'center' });
+      }
     }
 
     /*************************************************************************
@@ -1564,7 +1825,8 @@
     function renderHeader() {
       const lesson = getCurrentLesson();
       const total = state.catalog.length;
-      const done = state.completedIds.filter(id => state.catalog.some(l => l.id === id)).length;
+      const catalogIds = new Set(state.catalog.map(l => l.id));
+      const done = state.completedIds.filter(id => catalogIds.has(id)).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
 
       document.getElementById('header-subtitle').textContent = lesson
@@ -1588,7 +1850,7 @@
       document.getElementById('today-lesson-title').textContent = lesson.title;
       document.getElementById('today-sefaria-ref').textContent = lesson.sefariaRef
         ? `Sefaria: ${lesson.sefariaRef}`
-        : 'No Sefaria ref';
+        : 'Audio introduction';
 
       const completeBtn = document.getElementById('btn-today-complete');
       document.getElementById('today-complete-icon').textContent = isDone ? '☑' : '☐';
@@ -1606,6 +1868,14 @@
       renderReaderToolbar();
     }
 
+    const expandedSefarim = new Set();
+
+    function toggleSeferOpen(sefer) {
+      if (expandedSefarim.has(sefer)) expandedSefarim.delete(sefer);
+      else expandedSefarim.add(sefer);
+      renderIndex();
+    }
+
     function renderIndex() {
       const listEl = document.getElementById('index-sefarim-list');
       const grouped = new Map();
@@ -1613,45 +1883,52 @@
         if (!grouped.has(lesson.sefer)) grouped.set(lesson.sefer, []);
         grouped.get(lesson.sefer).push(lesson);
       });
+      const completed = new Set(state.completedIds);
 
       listEl.innerHTML = Array.from(grouped.entries()).map(([sefer, lessons]) => {
-        const doneCount = lessons.filter(l => state.completedIds.includes(l.id)).length;
+        const doneCount = lessons.filter(l => completed.has(l.id)).length;
         const pct = Math.round((doneCount / lessons.length) * 100);
-        const safeSefer = sefer.replace(/'/g, "\\'");
+        const open = expandedSefarim.has(sefer);
 
-        const rowsHtml = lessons.map(lesson => {
-          const isDone = state.completedIds.includes(lesson.id);
+        const rowsHtml = !open ? '' : lessons.map(lesson => {
+          const isDone = completed.has(lesson.id);
           const isCurrent = lesson.id === state.currentLessonId;
           const isOffline = offlineIds.has(lesson.id);
+          const idArg = jsArg(lesson.id);
+          const title = escapeHtml(lesson.title);
 
           return `
-            <div class="flex items-center gap-2.5 p-3 border-t border-sand/60 ${isCurrent ? 'bg-brandSoft/60' : ''}">
-              <button type="button" onclick="markLessonComplete('${lesson.id}', ${!isDone})" class="w-9 h-9 flex-none rounded-lg flex items-center justify-center text-base ${isDone ? 'text-emerald-700 bg-emerald-50' : 'text-muted hover:bg-paper'}" aria-label="Toggle complete for ${lesson.title}">
+            <div ${isCurrent ? 'id="index-current-row"' : ''} class="flex items-center gap-2.5 p-3 border-t border-sand/60 ${isCurrent ? 'bg-brandSoft/60' : ''}">
+              <button type="button" onclick="markLessonComplete('${idArg}', ${!isDone})" class="w-9 h-9 flex-none rounded-lg flex items-center justify-center text-base ${isDone ? 'text-emerald-700 bg-emerald-50' : 'text-muted hover:bg-paper'}" aria-label="Toggle complete for ${title}">
                 ${isDone ? '☑' : '☐'}
               </button>
-              <button type="button" onclick="selectLesson('${lesson.id}')" class="flex-1 min-w-0 text-left py-1">
-                <div class="text-sm font-semibold ${isDone ? 'text-muted line-through' : 'text-ink'} truncate">${lesson.title}</div>
-                <div class="text-[11px] text-muted truncate">${lesson.sefariaRef || 'No Sefaria ref'}</div>
+              <button type="button" onclick="selectLesson('${idArg}')" class="flex-1 min-w-0 text-left py-1">
+                <div class="text-sm font-semibold ${isDone ? 'text-muted line-through' : 'text-ink'} truncate">${title}</div>
+                <div class="text-[11px] text-muted truncate">${lesson.sefariaRef ? escapeHtml(lesson.sefariaRef) : 'Audio introduction'}</div>
               </button>
               <div class="flex items-center gap-1 flex-none">
                 ${isOffline
                   ? `<span class="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md">Offline</span>`
-                  : `<button type="button" onclick="downloadLessonById('${lesson.id}')" class="w-9 h-9 rounded-lg text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 flex items-center justify-center" title="Download MP3" aria-label="Download MP3">⬇</button>`
+                  : `<button type="button" onclick="downloadLessonById('${idArg}')" class="w-9 h-9 rounded-lg text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 flex items-center justify-center" title="Download MP3" aria-label="Download MP3">⬇</button>`
                 }
-                <button type="button" onclick="openMp3Modal('${lesson.id}', false)" class="w-9 h-9 rounded-lg text-xs text-muted bg-paper hover:bg-sand/60 border border-sand flex items-center justify-center" title="Set MP3 URL" aria-label="Set MP3 URL">🔗</button>
+                <button type="button" onclick="openMp3Modal('${idArg}', false)" class="w-9 h-9 rounded-lg text-xs text-muted bg-paper hover:bg-sand/60 border border-sand flex items-center justify-center" title="Audio settings" aria-label="Audio settings">🔗</button>
               </div>
             </div>
           `;
         }).join('');
 
+        const seferArg = jsArg(sefer);
         return `
           <div class="bg-card rounded-2xl shadow-sm border border-sand overflow-hidden">
             <div class="p-4 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <h3 class="font-serif text-lg font-semibold text-ink truncate">Sefer ${sefer}</h3>
-                <p class="text-xs text-muted">${doneCount} of ${lessons.length} completed (${pct}%)</p>
-              </div>
-              <button type="button" onclick="downloadAllInSefer('${safeSefer}')" class="flex-none min-h-[38px] px-3 py-1.5 rounded-xl bg-brandSoft hover:bg-sky-100/80 text-brand text-xs font-semibold transition-colors">
+              <button type="button" onclick="toggleSeferOpen('${seferArg}')" aria-expanded="${open ? 'true' : 'false'}" class="min-w-0 flex-1 text-left flex items-center gap-2">
+                <span class="text-muted text-sm flex-none">${open ? '▾' : '▸'}</span>
+                <span class="min-w-0">
+                  <span class="block font-serif text-lg font-semibold text-ink truncate">Sefer ${escapeHtml(sefer)}</span>
+                  <span class="block text-xs text-muted">${doneCount} of ${lessons.length} completed (${pct}%)</span>
+                </span>
+              </button>
+              <button type="button" onclick="downloadAllInSefer('${seferArg}')" class="flex-none min-h-[38px] px-3 py-1.5 rounded-xl bg-brandSoft hover:bg-sky-100/80 text-brand text-xs font-semibold transition-colors">
                 ⬇ Download Sefer
               </button>
             </div>
@@ -1660,7 +1937,7 @@
                 <div class="h-full bg-brand rounded-full transition-all duration-300" style="width: ${pct}%"></div>
               </div>
             </div>
-            <div>${rowsHtml}</div>
+            ${open ? `<div>${rowsHtml}</div>` : ''}
           </div>
         `;
       }).join('');
@@ -1669,7 +1946,8 @@
     function renderAll() {
       renderHeader();
       renderToday();
-      renderIndex();
+      // The index is only built while it's on screen; switchTab builds it on open.
+      if (activeTab === 'index') renderIndex();
     }
 
     /*************************************************************************
@@ -1684,6 +1962,7 @@
       document.getElementById('mp3-url-input').value = lesson.mp3Url || '';
       document.getElementById('mp3-cors-notice').classList.toggle('hidden', !showCorsNotice);
       document.getElementById('local-mp3-file').value = '';
+      document.getElementById('btn-remove-offline').classList.toggle('hidden', !offlineIds.has(lessonId));
       document.getElementById('mp3-modal').classList.remove('hidden');
     }
 
@@ -1692,12 +1971,28 @@
       modalLessonId = null;
     }
 
+    async function removeOfflineFromModal() {
+      const lessonId = modalLessonId;
+      if (!lessonId) return;
+      try {
+        await deleteAudioBlob(lessonId);
+        showToast('Removed the saved audio from this device.');
+        if (lessonId === state.currentLessonId && audioEl.paused) {
+          loadAudioForCurrentLesson();
+        }
+      } catch (e) {
+        showToast('Could not remove the saved audio.');
+      }
+      closeMp3Modal();
+      renderAll();
+    }
+
     function saveMp3UrlFromModal() {
       const url = document.getElementById('mp3-url-input').value.trim();
       const lesson = state.catalog.find(l => l.id === modalLessonId);
       if (lesson) {
         lesson.mp3Url = url;
-        saveState();
+        saveCatalog();
         showToast('MP3 URL saved.');
         if (lesson.id === state.currentLessonId) {
           loadAudioForCurrentLesson();
@@ -1768,6 +2063,20 @@
       ].join('\r\n');
 
       const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+
+      // An app opened from the home screen can't download files on iPhone,
+      // so hand the file to the share sheet there instead.
+      const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+      if (standalone && navigator.canShare && typeof File !== 'undefined') {
+        const file = new File([blob], 'nach-yomi-daily.ics', { type: 'text/calendar' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'Daily Nach Yomi' })
+            .then(() => showToast('Choose Calendar to add the daily reminder.'))
+            .catch(err => { if (err && err.name !== 'AbortError') showToast('Could not open the share sheet.'); });
+          return;
+        }
+      }
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1799,7 +2108,7 @@
         }
         state.catalog = normalizeCatalogItems(parsed);
         state.currentLessonId = state.catalog[0].id;
-        saveState();
+        saveCatalog();
         renderAll();
         loadCurrentLessonText();
         loadAudioForCurrentLesson();
@@ -1814,7 +2123,7 @@
       document.getElementById('json-import-error').classList.add('hidden');
       state.catalog = [...DEFAULT_CATALOG];
       state.currentLessonId = DEFAULT_CATALOG[0].id;
-      saveState();
+      saveCatalog();
       renderAll();
       loadCurrentLessonText();
       loadAudioForCurrentLesson();
@@ -1834,6 +2143,7 @@
 
       document.getElementById('reminder-time').value = state.settings.reminderTime || '08:00';
       document.getElementById('reminder-duration').value = String(state.settings.reminderDuration || 10);
+      document.getElementById('btn-speed').textContent = `${PLAYBACK_SPEEDS[speedIndex]}x`;
 
       renderAll();
       loadCurrentLessonText();
