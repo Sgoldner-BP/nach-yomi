@@ -189,6 +189,18 @@
             </button>
           </div>
 
+          <!-- Offline week: an iPhone Shortcut saves the audio, the app loads it -->
+          <div class="flex flex-wrap items-center gap-2 mt-2">
+            <button id="btn-save-week" onclick="saveNextLessonsViaShortcut()" class="min-h-[40px] text-xs font-medium text-muted bg-paper hover:bg-sand/60 border border-sand px-3 py-2 rounded-xl transition-colors">
+              📥 Save next 7 lessons
+            </button>
+            <button id="btn-load-saved" onclick="document.getElementById('saved-lessons-file').click()" class="min-h-[40px] text-xs font-medium text-muted bg-paper hover:bg-sand/60 border border-sand px-3 py-2 rounded-xl transition-colors">
+              📂 Load saved lessons
+            </button>
+            <input id="saved-lessons-file" type="file" multiple accept=".zip,application/zip,audio/*,.mp3" class="hidden" onchange="handleSavedLessonsImport(event)">
+          </div>
+          <p class="mt-1 text-[11px] text-muted">For offline listening: Save runs the Nach Yomi Download shortcut. When it says the lessons are saved, come back, tap Load saved lessons and pick the Nach Yomi zip.</p>
+
           <!-- Auto-Complete Celebration Banner -->
           <div id="lesson-complete-banner" class="hidden mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-2">
             <div class="text-xs text-emerald-900 font-medium">
@@ -2048,6 +2060,203 @@
       } catch (e) {
         showToast('Could not save local MP3.');
       }
+    }
+
+    /*************************************************************************
+     * 7b. OFFLINE WEEK: iPHONE SHORTCUT SAVES THE AUDIO, THE APP LOADS IT
+     * 2mishnasaday.com doesn't let web apps download its audio, but an iPhone
+     * Shortcut can. "Save next 7 lessons" hands the Shortcut the audio links;
+     * it saves them as one zip in Files. "Load saved lessons" reads that zip
+     * (or loose MP3s) and stores each lesson offline.
+     *************************************************************************/
+    const SHORTCUT_NAME = 'Nach Yomi Download';
+    const BATCH_KEY = STORAGE_KEY + '_batch';
+    const WEEK_SIZE = 7;
+
+    function audioFileName(url) {
+      return audioKey(url).split('/').pop();
+    }
+
+    function saveNextLessonsViaShortcut() {
+      if (navigator.onLine === false) {
+        showToast('You are offline. Connect to the internet, then try again.');
+        return;
+      }
+      const start = Math.max(0, state.catalog.findIndex(l => l.id === state.currentLessonId));
+      const batch = [];
+      for (let i = start; i < state.catalog.length && batch.length < WEEK_SIZE; i++) {
+        const l = state.catalog[i];
+        if (l.mp3Url && !offlineIds.has(l.id)) batch.push(l);
+      }
+      if (!batch.length) {
+        showToast('The next lessons are already saved offline ✓');
+        return;
+      }
+      try {
+        localStorage.setItem(BATCH_KEY, JSON.stringify({ ids: batch.map(l => l.id), at: Date.now() }));
+      } catch (e) {}
+      const text = batch.map(l => l.mp3Url).join('\n');
+      showToast(`Opening Shortcuts to save ${batch.length} lesson${batch.length === 1 ? '' : 's'}…`);
+      window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME) +
+        '&input=text&text=' + encodeURIComponent(text);
+    }
+
+    // Lists a .zip's files as [{ name, read() }]; read() unpacks one file, so
+    // only one lesson's audio is held in memory at a time. Handles stored and
+    // deflated entries (what the iPhone's Make Archive writes) and Zip64 sizes.
+    function listZipEntries(buffer) {
+      const bytes = new Uint8Array(buffer);
+      const view = new DataView(buffer);
+      let eocd = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd < 0) throw new Error('not a zip');
+      const count = view.getUint16(eocd + 10, true);
+      let ptr = view.getUint32(eocd + 16, true);
+      const names = new TextDecoder();
+      const entries = [];
+      for (let n = 0; n < count; n++) {
+        if (ptr + 46 > bytes.length || view.getUint32(ptr, true) !== 0x02014b50) throw new Error('damaged zip');
+        const method = view.getUint16(ptr + 10, true);
+        let compSize = view.getUint32(ptr + 20, true);
+        const uncompSize = view.getUint32(ptr + 24, true);
+        const nameLen = view.getUint16(ptr + 28, true);
+        const extraLen = view.getUint16(ptr + 30, true);
+        const commentLen = view.getUint16(ptr + 32, true);
+        let localOffset = view.getUint32(ptr + 42, true);
+        const name = names.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+        // Zip64: sizes of 0xFFFFFFFF live in extra field 0x0001, in this order.
+        for (let x = ptr + 46 + nameLen, end = x + extraLen; x + 4 <= end;) {
+          const id = view.getUint16(x, true), len = view.getUint16(x + 2, true);
+          if (id === 0x0001) {
+            let q = x + 4;
+            const big = () => { const v = Number(view.getBigUint64(q, true)); q += 8; return v; };
+            if (uncompSize === 0xffffffff) big();
+            if (compSize === 0xffffffff) compSize = big();
+            if (localOffset === 0xffffffff) localOffset = big();
+          }
+          x += 4 + len;
+        }
+        ptr += 46 + nameLen + extraLen + commentLen;
+        if (name.endsWith('/') || (method !== 0 && method !== 8)) continue;
+        entries.push({
+          name,
+          async read() {
+            if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) return null;
+            const start = localOffset + 30 + view.getUint16(localOffset + 26, true) + view.getUint16(localOffset + 28, true);
+            const raw = bytes.subarray(start, start + compSize);
+            if (method === 0) return raw;
+            if (typeof DecompressionStream === 'undefined') throw new Error('no unzip');
+            const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+            return new Uint8Array(await new Response(stream).arrayBuffer());
+          }
+        });
+      }
+      return entries;
+    }
+
+    function looksLikeMp3(data) {
+      if (!data || data.length < 4) return false;
+      if (data[0] === 0x49 && data[1] === 0x44 && data[2] === 0x33) return true; // "ID3"
+      return data[0] === 0xff && (data[1] & 0xe0) === 0xe0; // MPEG frame
+    }
+
+    // "jos114 2.mp3" is how Files names a second copy; it is still jos114.mp3.
+    function savedFileKey(name) {
+      return String(name).split('/').pop().toLowerCase().replace(/ \d+(?=\.mp3$)/, '');
+    }
+
+    async function handleSavedLessonsImport(event) {
+      const input = event.target;
+      const files = Array.from(input.files || []);
+      input.value = '';
+      if (!files.length) return;
+
+      showToast('Loading saved lessons…', 60000);
+      const byFile = new Map();
+      state.catalog.forEach(l => { if (l.mp3Url) byFile.set(audioFileName(l.mp3Url), l.id); });
+      let batchIds = [];
+      try {
+        const batch = JSON.parse(localStorage.getItem(BATCH_KEY) || 'null');
+        // Only trust the order of a batch handed to the Shortcut in the last 3 days.
+        if (batch && Array.isArray(batch.ids) && Date.now() - (batch.at || 0) < 3 * 86400000) {
+          batchIds = batch.ids.filter(id => state.catalog.some(l => l.id === id));
+        }
+      } catch (e) {}
+
+      let saved = 0, unmatched = 0, notAudio = 0, unreadable = 0;
+      let failure = null;
+      const savedIds = new Set();
+
+      // Each source is [{ name, read() }]: one per zip, one for all loose files.
+      const sources = [];
+      const loose = [];
+      for (const file of files) {
+        const name = file.name || '';
+        if (/\.zip$/i.test(name) || /zip/.test(file.type || '')) {
+          try {
+            const entries = listZipEntries(await file.arrayBuffer()).filter(e => {
+              const base = e.name.split('/').pop();
+              return base && !base.startsWith('._') && !e.name.startsWith('__MACOSX/');
+            });
+            sources.push({ zip: true, entries });
+          } catch (e) { unreadable++; }
+        } else {
+          loose.push({ name, read: async () => new Uint8Array(await file.arrayBuffer()) });
+        }
+      }
+      if (loose.length) sources.push({ zip: false, entries: loose });
+
+      for (const src of sources) {
+        let plan = src.entries.map(e => ({ entry: e, id: byFile.get(savedFileKey(e.name)) }));
+        // If the Shortcut lost the file names, use the order it was given, but
+        // only inside one zip, when nothing matched and the count is exact.
+        if (src.zip && plan.every(p => !p.id) && batchIds.length && batchIds.length === plan.length) {
+          plan = plan.map((p, i) => ({ entry: p.entry, id: batchIds[i] }));
+          batchIds = []; // one zip per batch; don't reuse the order
+          try { localStorage.removeItem(BATCH_KEY); } catch (e) {}
+        }
+        for (const p of plan) {
+          if (failure) break;
+          if (!p.id) { unmatched++; continue; }
+          let data;
+          try { data = await p.entry.read(); } catch (e) {
+            if (e && e.message === 'no unzip') {
+              if (saved) renderAll();
+              showToast('This iPhone needs a newer iOS to open the zip. Pick the MP3 files instead.', 6000);
+              return;
+            }
+            unreadable++;
+            continue;
+          }
+          if (!looksLikeMp3(data)) { notAudio++; continue; }
+          try {
+            await saveAudioBlob(p.id, new Blob([data], { type: 'audio/mpeg' }));
+            saved++;
+            savedIds.add(p.id);
+          } catch (e) {
+            failure = isStorageFull(e) ? 'full' : 'error';
+          }
+        }
+      }
+
+      if (saved) renderAll();
+      if (savedIds.has(state.currentLessonId) && audioEl.paused) loadAudioForCurrentLesson();
+
+      const s = n => (n === 1 ? '' : 's');
+      const extras = [];
+      if (unmatched) extras.push(`${unmatched} file${s(unmatched)} didn't match a lesson`);
+      if (notAudio) extras.push(`${notAudio} file${s(notAudio)} weren't audio`.replace('1 file weren', '1 file wasn'));
+      if (unreadable) extras.push(`${unreadable} file${s(unreadable)} couldn't be opened`);
+      let msg;
+      if (failure === 'full') msg = `Saved ${saved}, then the phone ran out of room. Remove some offline lessons and try again.`;
+      else if (failure) msg = `Saved ${saved}, then saving stopped. Close and reopen the app, then try again.`;
+      else if (saved) msg = `Saved ${saved} lesson${s(saved)} offline ✓` + (extras.length ? ` (${extras.join('; ')})` : '');
+      else if (notAudio) msg = "Those files weren't lesson audio. Tap Save next 7 lessons to try again.";
+      else if (unreadable) msg = "Couldn't open that file. Pick the Nach Yomi zip in the Nach Yomi folder.";
+      else msg = 'None of those files matched a lesson. Pick the Nach Yomi zip in the Nach Yomi folder.';
+      showToast(msg, 6000);
     }
 
     /*************************************************************************
