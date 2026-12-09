@@ -670,8 +670,10 @@
       try {
         const { catalog, ...rest } = state;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(catalogStored ? rest : state));
+        return true;
       } catch (e) {
         console.warn('Could not save state:', e);
+        return false;
       }
     }
 
@@ -682,9 +684,13 @@
         catalogStored = true;
       } catch (e) {
         catalogStored = false;
-        // Don't leave an older list behind to come back on the next launch.
-        try { localStorage.removeItem(CATALOG_KEY); } catch (_) {}
         console.warn('Could not save the lesson list:', e);
+        // The list now rides in the main state. Once that's saved, drop the
+        // older separate list so it can't come back on the next launch.
+        if (saveState()) {
+          try { localStorage.removeItem(CATALOG_KEY); } catch (_) {}
+        }
+        return;
       }
       saveState();
     }
@@ -858,8 +864,11 @@
           offlineIds.add(lessonId);
           resolve();
         };
-        tx.onerror = (e) => reject(e.target.error);
-        tx.onabort = () => reject(tx.error || new Error('Saving was stopped'));
+        // A full disk aborts the save; tx.error then says so (QuotaExceededError).
+        // Wait for the abort rather than rejecting on the first request error.
+        let requestError = null;
+        tx.onerror = (e) => { requestError = e.target.error; };
+        tx.onabort = () => reject(tx.error || requestError || new Error('Saving was stopped'));
       });
     }
 
@@ -1044,11 +1053,13 @@
     }
 
     async function downloadCurrentLesson() {
+      if (bulkRunning) { showToast('Wait for the sefer download to finish, or cancel it.'); return; }
       const lesson = getCurrentLesson();
       await downloadLessonAudio(lesson, true);
     }
 
     async function downloadLessonById(lessonId) {
+      if (bulkRunning) { showToast('Wait for the sefer download to finish, or cancel it.'); return; }
       const lesson = state.catalog.find(l => l.id === lessonId);
       if (lesson) await downloadLessonAudio(lesson, true);
     }
