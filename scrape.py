@@ -39,7 +39,9 @@ DELAY_SECONDS = 10           # the site's robots.txt asks for Crawl-delay: 10
 CATALOG_FILE = "nach_catalog.json"
 PAGES_FILE = "lesson_pages.json"   # what each lesson page said last time we read it
 REPORT_FILE = "scrape_report.txt"
-REFRESH_PER_RUN = 150        # older lesson pages re-read each run (about 25 minutes)
+# Older lesson pages re-read each run (150 is about 25 minutes). The daily
+# scheduled run reads fewer, so it stays short and light on the site.
+REFRESH_PER_RUN = int(os.environ.get("NACH_REFRESH_PER_RUN") or 150)
 TIME_BUDGET = 80 * 60        # stop reading pages after this many seconds
 REFRESH_MINUTES = 35         # re-read older pages only this long, so new lessons always get the rest
 START = time.time()

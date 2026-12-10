@@ -191,7 +191,7 @@
 
           <!-- Offline week: an iPhone Shortcut saves the audio, the app loads it -->
           <div class="flex flex-wrap items-center gap-2 mt-2">
-            <button id="btn-save-week" onclick="saveNextLessonsViaShortcut()" class="min-h-[40px] text-xs font-medium text-muted bg-paper hover:bg-sand/60 border border-sand px-3 py-2 rounded-xl transition-colors">
+            <button id="btn-save-week" onclick="saveNextLessons()" class="min-h-[40px] text-xs font-medium text-muted bg-paper hover:bg-sand/60 border border-sand px-3 py-2 rounded-xl transition-colors">
               📥 Save next 7 lessons
             </button>
             <button id="btn-load-saved" onclick="document.getElementById('saved-lessons-file').click()" class="min-h-[40px] text-xs font-medium text-muted bg-paper hover:bg-sand/60 border border-sand px-3 py-2 rounded-xl transition-colors">
@@ -199,7 +199,10 @@
             </button>
             <input id="saved-lessons-file" type="file" multiple accept=".zip,application/zip,audio/*,.mp3" class="hidden" onchange="handleSavedLessonsImport(event)">
           </div>
-          <p class="mt-1 text-[11px] text-muted">For offline listening: Save runs the Nach Yomi Download shortcut. When it says the lessons are saved, come back, tap Load saved lessons and pick the Nach Yomi zip.</p>
+          <p id="shortcut-hint" class="mt-1 text-[11px] text-muted">For offline listening: Save runs the Nach Yomi Download shortcut. When it says the lessons are saved, come back, tap Load saved lessons and pick the Nach Yomi zip.</p>
+          <button id="btn-mark-earlier" type="button" onclick="markEarlierInSeferDone()" class="hidden mt-2 min-h-[36px] text-xs font-semibold text-brand hover:text-brandDark hover:underline">
+            Already learned the lessons before this one? Mark them done
+          </button>
 
           <!-- Auto-Complete Celebration Banner -->
           <div id="lesson-complete-banner" class="hidden mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-2">
@@ -308,6 +311,18 @@
       <!-- ==================== TAB 3: SCHEDULE (CALENDAR & CATALOG MANAGER) ==================== -->
       <section id="tab-schedule" class="hidden space-y-4">
         <h2 class="font-serif text-2xl font-semibold text-ink">Daily Schedule & Reminders</h2>
+
+        <!-- Offline listening -->
+        <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand">
+          <label class="flex items-start justify-between gap-3 cursor-pointer">
+            <span>
+              <span class="block text-sm font-bold text-ink">Keep the next 7 lessons saved</span>
+              <span class="block text-xs text-muted mt-1 leading-relaxed">When the app opens with internet, it saves your upcoming lessons so they play offline, and clears saved lessons you've finished. Uses about 5 MB per lesson.</span>
+              <span id="auto-save-note" class="block text-xs text-amber-700 mt-1">Starts working once 2mishnasaday.com lets apps save its audio. Until then, use Save next 7 lessons on the Today tab.</span>
+            </span>
+            <input id="auto-save-ahead" type="checkbox" onchange="setAutoSaveAhead(this.checked)" class="mt-1 w-5 h-5 flex-none accent-sky-700">
+          </label>
+        </div>
 
         <!-- Apple Calendar (.ics) Card -->
         <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-4">
@@ -605,6 +620,7 @@
     // Older saves kept the lesson list inside the main state; move it out once.
     if (!catalogStored) saveCatalog();
     let offlineIds = new Set();
+    let lastCatalogSync = 0;
     let currentBlobUrl = null;
     let activeTab = 'today';
     let modalLessonId = null;
@@ -653,7 +669,8 @@
               fontSize: savedSettings.fontSize || 21,
               reminderTime: savedSettings.reminderTime || '08:00',
               reminderDuration: savedSettings.reminderDuration || 10,
-              playbackSpeedIndex: Number.isInteger(savedSettings.playbackSpeedIndex) ? savedSettings.playbackSpeedIndex : 0
+              playbackSpeedIndex: Number.isInteger(savedSettings.playbackSpeedIndex) ? savedSettings.playbackSpeedIndex : 0,
+              autoSaveAhead: savedSettings.autoSaveAhead !== false
             }
           };
         }
@@ -673,7 +690,8 @@
           fontSize: 21,
           reminderTime: '08:00',
           reminderDuration: 10,
-          playbackSpeedIndex: 0
+          playbackSpeedIndex: 0,
+          autoSaveAhead: true
         }
       };
     }
@@ -1036,6 +1054,7 @@
         return 'blocked';
       }
 
+      setDownloadsOpen(true);
       try {
         await saveAudioBlob(lesson.id, blob);
       } catch (err) {
@@ -1065,13 +1084,13 @@
     }
 
     async function downloadCurrentLesson() {
-      if (bulkRunning) { showToast('Wait for the sefer download to finish, or cancel it.'); return; }
+      if (bulkRunning) { showToast('Lessons are downloading. Wait for them to finish, or cancel.'); return; }
       const lesson = getCurrentLesson();
       await downloadLessonAudio(lesson, true);
     }
 
     async function downloadLessonById(lessonId) {
-      if (bulkRunning) { showToast('Wait for the sefer download to finish, or cancel it.'); return; }
+      if (bulkRunning) { showToast('Lessons are downloading. Wait for them to finish, or cancel.'); return; }
       const lesson = state.catalog.find(l => l.id === lessonId);
       if (lesson) await downloadLessonAudio(lesson, true);
     }
@@ -1079,6 +1098,44 @@
     function cancelBulkDownload() {
       bulkCancelled = true;
       if (bulkAbort) bulkAbort.abort();
+    }
+
+    // Downloads lessons one after another, with the banner and Cancel button.
+    // Returns { successCount, stopReason }; stopReason is '' when it finished.
+    async function runBulkDownload(lessons) {
+      const count = lessons.length;
+      bulkRunning = true;
+      bulkCancelled = false;
+      bulkAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      document.getElementById('download-cancel').classList.remove('hidden');
+
+      let successCount = 0;
+      let stopReason = '';
+      try {
+        for (let i = 0; i < count; i++) {
+          if (bulkCancelled) { stopReason = 'cancelled'; break; }
+          const result = await downloadLessonAudio(lessons[i], false, { current: i + 1, total: count });
+          if (result === 'ok') successCount++;
+          else if (result === 'cancelled' || result === 'full' || result === 'offline') { stopReason = result; break; }
+          // If the very first one is refused, the site is refusing all of them.
+          else if (result === 'blocked' && successCount === 0) { stopReason = 'blocked'; break; }
+        }
+      } finally {
+        bulkRunning = false;
+        bulkAbort = null;
+        document.getElementById('download-cancel').classList.add('hidden');
+        document.getElementById('download-banner').classList.add('hidden');
+        renderAll();
+      }
+      if (successCount) setDownloadsOpen(true);
+      if (stopReason === 'blocked') {
+        // A dropped connection looks the same as a refusal; ask once more.
+        await new Promise(r => setTimeout(r, 2000));
+        const allowed = navigator.onLine === false ? null : await canDownloadFromSite(lessons[0].mp3Url);
+        if (allowed !== false) stopReason = 'interrupted';
+        else setDownloadsOpen(false);
+      }
+      return { successCount, stopReason };
     }
 
     async function downloadAllInSefer(seferName) {
@@ -1101,31 +1158,11 @@
         return;
       }
 
-      bulkRunning = true;
-      bulkCancelled = false;
-      bulkAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      document.getElementById('download-cancel').classList.remove('hidden');
+      const { successCount, stopReason } = await runBulkDownload(withUrls);
 
-      let successCount = 0;
-      let stopReason = '';
-      try {
-        for (let i = 0; i < count; i++) {
-          if (bulkCancelled) { stopReason = 'cancelled'; break; }
-          const result = await downloadLessonAudio(withUrls[i], false, { current: i + 1, total: count });
-          if (result === 'ok') successCount++;
-          else if (result === 'cancelled' || result === 'full' || result === 'offline') { stopReason = result; break; }
-          // If the very first one is refused, the site is refusing all of them.
-          else if (result === 'blocked' && successCount === 0) { stopReason = 'blocked'; break; }
-        }
-      } finally {
-        bulkRunning = false;
-        bulkAbort = null;
-        document.getElementById('download-cancel').classList.add('hidden');
-        document.getElementById('download-banner').classList.add('hidden');
-        renderAll();
-      }
-
-      if (stopReason === 'blocked') {
+      if (stopReason === 'interrupted') {
+        showToast(`The download was interrupted. Saved ${successCount} of ${count}. Keep the app open and try again.`, 6000);
+      } else if (stopReason === 'blocked') {
         showToast("2mishnasaday.com doesn't let apps save its audio, so nothing was saved. Streaming still works online.", 6000);
       } else if (stopReason === 'offline') {
         showToast(`You're offline. Saved ${successCount} of ${count} lessons before stopping.`, 5000);
@@ -1685,7 +1722,14 @@
     audioEl.addEventListener('seeked', updatePositionState);
     window.addEventListener('pagehide', savePlayback);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') savePlayback();
+      if (document.visibilityState === 'hidden') { savePlayback(); return; }
+      // Back in the app after a while: check for new lessons, then save ahead.
+      if (Date.now() - lastCatalogSync > 6 * 3600000) {
+        lastCatalogSync = Date.now();
+        syncCatalogFromHost(true).finally(() => keepNextLessonsSaved());
+      } else {
+        keepNextLessonsSaved();
+      }
     });
     audioEl.addEventListener('ended', () => {
       try { localStorage.removeItem(PLAYBACK_KEY); } catch (e) {}
@@ -1756,6 +1800,87 @@
       const isDone = state.completedIds.includes(lesson.id);
       markLessonComplete(lesson.id, !isDone);
       document.getElementById('lesson-complete-banner').classList.toggle('hidden', isDone);
+    }
+
+    // Marks many lessons done or not done at once (for catching up). It
+    // doesn't touch the streak. If today's lesson is now done, Today moves on
+    // to the next lesson that isn't.
+    function setLessonsComplete(ids, isDone) {
+      const done = new Set(state.completedIds);
+      ids.forEach(id => (isDone ? done.add(id) : done.delete(id)));
+      state.completedIds = state.catalog.filter(l => done.has(l.id)).map(l => l.id)
+        .concat([...done].filter(id => !state.catalog.some(l => l.id === id)));
+      let moved = false;
+      if (isDone && done.has(state.currentLessonId)) {
+        const idx = state.catalog.findIndex(l => l.id === state.currentLessonId);
+        const next = state.catalog.slice(idx + 1).find(l => !done.has(l.id))
+          || state.catalog.find(l => !done.has(l.id));
+        if (next && next.id !== state.currentLessonId) {
+          state.currentLessonId = next.id;
+          moved = true;
+        }
+      }
+      saveState();
+      renderAll();
+      if (moved) {
+        document.getElementById('lesson-complete-banner').classList.add('hidden');
+        loadCurrentLessonText();
+        if (audioEl.paused) loadAudioForCurrentLesson();
+        lastKeepAhead = 0;
+        keepNextLessonsSaved();
+      }
+      return moved;
+    }
+
+    function markSeferComplete(sefer) {
+      const lessons = state.catalog.filter(l => l.sefer === sefer);
+      if (!lessons.length) return;
+      const done = new Set(state.completedIds);
+      const allDone = lessons.every(l => done.has(l.id));
+      const n = lessons.length;
+      if (allDone) {
+        if (!window.confirm(`Mark all ${n} lessons in Sefer ${sefer} as not done?`)) return;
+        setLessonsComplete(lessons.map(l => l.id), false);
+        showToast(`Sefer ${sefer} marked not done.`);
+      } else {
+        if (!window.confirm(`Mark all ${n} lessons in Sefer ${sefer} as done?`)) return;
+        const moved = setLessonsComplete(lessons.map(l => l.id), true);
+        showToast(moved ? `Sefer ${sefer} done ✓ Today moved to ${getCurrentLesson().title}.` : `Sefer ${sefer} done ✓`, 4000);
+      }
+    }
+
+    // Ticking a lesson in the index offers to tick the earlier ones in its
+    // sefer too, so someone who is current can catch up in one tap.
+    function markDoneFromIndex(lessonId) {
+      const idx = state.catalog.findIndex(l => l.id === lessonId);
+      if (idx < 0) return;
+      const lesson = state.catalog[idx];
+      const done = new Set(state.completedIds);
+      const earlier = state.catalog.slice(0, idx).filter(l => l.sefer === lesson.sefer && !done.has(l.id));
+      if (earlier.length && window.confirm(`Also mark the ${earlier.length} earlier lesson${earlier.length === 1 ? '' : 's'} in Sefer ${lesson.sefer} as done?`)) {
+        const moved = setLessonsComplete([...earlier.map(l => l.id), lesson.id], true);
+        showToast(`Marked ${earlier.length + 1} lessons done ✓` + (moved ? ` Today moved to ${getCurrentLesson().title}.` : ''), 4000);
+        return;
+      }
+      markLessonComplete(lessonId, true);
+    }
+
+    function earlierUndoneInSefer() {
+      const lesson = getCurrentLesson();
+      if (!lesson) return [];
+      const idx = state.catalog.findIndex(l => l.id === lesson.id);
+      const done = new Set(state.completedIds);
+      return state.catalog.slice(0, Math.max(0, idx)).filter(l => l.sefer === lesson.sefer && !done.has(l.id));
+    }
+
+    function markEarlierInSeferDone() {
+      const earlier = earlierUndoneInSefer();
+      if (!earlier.length) return;
+      const lesson = getCurrentLesson();
+      const n = earlier.length;
+      if (!window.confirm(`Mark the ${n} earlier lesson${n === 1 ? '' : 's'} in Sefer ${lesson.sefer} as done?`)) return;
+      setLessonsComplete(earlier.map(l => l.id), true);
+      showToast(`Marked ${n} earlier lesson${n === 1 ? '' : 's'} done ✓`);
     }
 
     function selectLesson(lessonId) {
@@ -1909,6 +2034,8 @@
         ? 'min-h-[40px] text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl'
         : 'min-h-[40px] text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 px-3 py-2 rounded-xl transition-colors';
 
+      document.getElementById('btn-mark-earlier').classList.toggle('hidden', !earlierUndoneInSefer().length);
+
       renderReaderToolbar();
     }
 
@@ -1944,7 +2071,7 @@
 
           return `
             <div ${isCurrent ? 'id="index-current-row"' : ''} class="flex items-center gap-2.5 p-3 border-t border-sand/60 ${isCurrent ? 'bg-brandSoft/60' : ''}">
-              <button type="button" onclick="markLessonComplete('${idArg}', ${!isDone})" class="w-9 h-9 flex-none rounded-lg flex items-center justify-center text-base ${isDone ? 'text-emerald-700 bg-emerald-50' : 'text-muted hover:bg-paper'}" aria-label="Toggle complete for ${title}">
+              <button type="button" onclick="${isDone ? `markLessonComplete('${idArg}', false)` : `markDoneFromIndex('${idArg}')`}" class="w-9 h-9 flex-none rounded-lg flex items-center justify-center text-base ${isDone ? 'text-emerald-700 bg-emerald-50' : 'text-muted hover:bg-paper'}" aria-label="Toggle complete for ${title}">
                 ${isDone ? '☑' : '☐'}
               </button>
               <button type="button" onclick="selectLesson('${idArg}')" class="flex-1 min-w-0 text-left py-1">
@@ -1977,10 +2104,13 @@
                 ⬇ Download Sefer
               </button>
             </div>
-            <div class="px-4 pb-3">
-              <div class="w-full h-1.5 bg-paper rounded-full overflow-hidden">
+            <div class="px-4 pb-3 flex items-center gap-3">
+              <div class="flex-1 h-1.5 bg-paper rounded-full overflow-hidden">
                 <div class="h-full bg-brand rounded-full transition-all duration-300" style="width: ${pct}%"></div>
               </div>
+              <button type="button" onclick="markSeferComplete('${seferArg}')" class="flex-none min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold ${doneCount === lessons.length ? 'text-emerald-800 bg-emerald-50 border border-emerald-200' : 'text-muted bg-paper hover:bg-sand/60 border border-sand'}">
+                ${doneCount === lessons.length ? '☑ Sefer done' : '☐ Mark sefer done'}
+              </button>
             </div>
             ${open ? `<div>${rowsHtml}</div>` : ''}
           </div>
@@ -2077,21 +2207,59 @@
       return audioKey(url).split('/').pop();
     }
 
-    function saveNextLessonsViaShortcut() {
-      if (navigator.onLine === false) {
-        showToast('You are offline. Connect to the internet, then try again.');
-        return;
-      }
+    // The next lessons from today's that have audio and aren't saved yet.
+    function nextLessonsToSave() {
       const start = Math.max(0, state.catalog.findIndex(l => l.id === state.currentLessonId));
       const batch = [];
       for (let i = start; i < state.catalog.length && batch.length < WEEK_SIZE; i++) {
         const l = state.catalog[i];
         if (l.mp3Url && !offlineIds.has(l.id)) batch.push(l);
       }
+      return batch;
+    }
+
+    // Once 2mishnasaday.com lets apps download its audio, the app saves
+    // lessons itself and the Shortcut steps are hidden.
+    const DOWNLOADS_OPEN_KEY = STORAGE_KEY + '_downloadsOpen';
+    function downloadsOpen() {
+      try { return localStorage.getItem(DOWNLOADS_OPEN_KEY) === '1'; } catch (e) { return false; }
+    }
+    function setDownloadsOpen(open) {
+      try { localStorage.setItem(DOWNLOADS_OPEN_KEY, open ? '1' : '0'); } catch (e) {}
+      const hint = document.getElementById('shortcut-hint');
+      const loadBtn = document.getElementById('btn-load-saved');
+      if (hint) hint.classList.toggle('hidden', open);
+      if (loadBtn) loadBtn.classList.toggle('hidden', open);
+      const note = document.getElementById('auto-save-note');
+      if (note) note.classList.toggle('hidden', open);
+    }
+
+    async function saveNextLessons() {
+      if (bulkRunning) { showToast('A download is already running. Cancel it first to start another.'); return; }
+      if (navigator.onLine === false) {
+        showToast('You are offline. Connect to the internet, then try again.');
+        return;
+      }
+      const batch = nextLessonsToSave();
       if (!batch.length) {
         showToast('The next lessons are already saved offline ✓');
         return;
       }
+      // Until the site allows downloads, hand the links to the Shortcut right
+      // away (iPhone only opens Shortcuts straight from a tap).
+      if (!downloadsOpen()) { openShortcutFor(batch); return; }
+      const { successCount, stopReason } = await runBulkDownload(batch);
+      if (stopReason === 'blocked') { showToast("2mishnasaday.com isn't letting the app save audio right now. Tap Save again to use the Shortcut.", 6000); return; }
+      if (stopReason === 'interrupted') { showToast(`The download was interrupted. Saved ${successCount} of ${batch.length}. Keep the app open and try again.`, 6000); return; }
+      if (stopReason === 'offline') showToast(`You're offline. Saved ${successCount} of ${batch.length} lessons before stopping.`, 5000);
+      else if (stopReason === 'full') showToast(`Your device's storage is full. Saved ${successCount} of ${batch.length} lessons before stopping.`, 6000);
+      else if (stopReason === 'cancelled') showToast(`Stopped. Saved ${successCount} of ${batch.length} lessons.`);
+      else if (successCount === batch.length) showToast(`Saved ${successCount} upcoming lesson${successCount === 1 ? '' : 's'} offline ✓`);
+      else if (successCount) showToast(`Saved ${successCount} of ${batch.length}. The rest couldn't be downloaded; they may not be on the site yet.`, 6000);
+      else showToast("Couldn't download the upcoming lessons. They may not be on the site yet.", 6000);
+    }
+
+    function openShortcutFor(batch) {
       try {
         localStorage.setItem(BATCH_KEY, JSON.stringify({ ids: batch.map(l => l.id), at: Date.now() }));
       } catch (e) {}
@@ -2099,6 +2267,86 @@
       showToast(`Opening Shortcuts to save ${batch.length} lesson${batch.length === 1 ? '' : 's'}…`);
       window.location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME) +
         '&input=text&text=' + encodeURIComponent(text);
+    }
+
+    // Asks the site for one file and stops as soon as it answers: tells us
+    // whether the app may download without saving anything or showing a banner.
+    async function canDownloadFromSite(url) {
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      let timedOut = false;
+      const timer = ctl ? setTimeout(() => { timedOut = true; ctl.abort(); }, 15000) : null;
+      try {
+        await fetch(url, { mode: 'cors', signal: ctl ? ctl.signal : undefined });
+        if (ctl) ctl.abort();
+        // Any answer, even a missing file, means the site lets the app download.
+        return true;
+      } catch (e) {
+        // A slow connection that never answered says nothing about the site.
+        return timedOut ? null : false;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    // Lessons the app saved by itself, so it can clear them once finished.
+    const AUTO_SAVED_KEY = STORAGE_KEY + '_autoSaved';
+    function readAutoSaved() {
+      try { const v = JSON.parse(localStorage.getItem(AUTO_SAVED_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    }
+    function writeAutoSaved(ids) {
+      try { localStorage.setItem(AUTO_SAVED_KEY, JSON.stringify(ids)); } catch (e) {}
+    }
+
+    let keepAheadRunning = false;
+    let lastKeepAhead = 0;
+    let keepAheadPausedUntil = 0; // after a Cancel, wait before trying again
+    async function keepNextLessonsSaved() {
+      if (bulkRunning || keepAheadRunning || !db) return;
+      // With the setting off, still check once whether the site allows
+      // downloads, so Save next 7 lessons knows whether to use the Shortcut.
+      if (!state.settings.autoSaveAhead && downloadsOpen()) return;
+      if (navigator.onLine === false || Date.now() - lastKeepAhead < 30 * 60000 || Date.now() < keepAheadPausedUntil) return;
+      keepAheadRunning = true;
+      lastKeepAhead = Date.now();
+      try {
+        // Clear finished lessons that the app saved by itself.
+        const done = new Set(state.completedIds);
+        const auto = state.settings.autoSaveAhead ? readAutoSaved() : [];
+        const keep = [];
+        let cleared = 0;
+        for (const id of auto) {
+          if (done.has(id) && id !== state.currentLessonId && id !== audioLessonId && offlineIds.has(id)) {
+            try { await deleteAudioBlob(id); cleared++; } catch (e) { keep.push(id); }
+          } else if (offlineIds.has(id)) {
+            keep.push(id);
+          }
+        }
+        if (state.settings.autoSaveAhead) writeAutoSaved(keep);
+        if (cleared) renderAll();
+
+        const batch = nextLessonsToSave();
+        const probe = batch[0] || state.catalog.find(l => l.mp3Url);
+        if (!probe) return;
+        const allowed = await canDownloadFromSite(probe.mp3Url);
+        if (!allowed) {
+          if (allowed === false && navigator.onLine !== false) setDownloadsOpen(false);
+          return;
+        }
+        setDownloadsOpen(true);
+        if (!state.settings.autoSaveAhead || !batch.length) return;
+        const { successCount, stopReason } = await runBulkDownload(batch);
+        if (stopReason === 'cancelled') keepAheadPausedUntil = Date.now() + 12 * 3600000;
+        writeAutoSaved([...new Set([...readAutoSaved(), ...batch.filter(l => offlineIds.has(l.id)).map(l => l.id)])]);
+        if (successCount) showToast(`Saved ${successCount} upcoming lesson${successCount === 1 ? '' : 's'} for offline listening ✓`);
+      } finally {
+        keepAheadRunning = false;
+      }
+    }
+
+    function setAutoSaveAhead(on) {
+      state.settings.autoSaveAhead = !!on;
+      saveState();
+      if (on) { lastKeepAhead = 0; keepNextLessonsSaved(); }
     }
 
     // Lists a .zip's files as [{ name, read() }]; read() unpacks one file, so
@@ -2391,8 +2639,13 @@
       loadCurrentLessonText();
       loadAudioForCurrentLesson();
 
-      // Automatically sync nach_catalog.json if hosted alongside index.html (e.g., GitHub Pages)
-      syncCatalogFromHost(true);
+      document.getElementById('auto-save-ahead').checked = state.settings.autoSaveAhead;
+      setDownloadsOpen(downloadsOpen());
+
+      // Pick up new lessons from nach_catalog.json (the site's list, refreshed
+      // daily), then save the upcoming lessons for offline listening.
+      lastCatalogSync = Date.now();
+      syncCatalogFromHost(true).finally(() => keepNextLessonsSaved());
     });
   </script>
 </body>
