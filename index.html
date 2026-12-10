@@ -176,6 +176,14 @@
             </button>
           </div>
 
+          <!-- Where the whole program is up to -->
+          <div id="program-place" class="hidden mt-2 text-xs text-muted">
+            <p id="program-place-text"></p>
+            <button id="btn-catch-up" type="button" onclick="markCaughtUp()" class="hidden mt-1 min-h-[36px] text-xs font-semibold text-brand hover:text-brandDark hover:underline">
+              Been learning along with the program? Mark everything up to here done
+            </button>
+          </div>
+
           <!-- Lesson Quick Actions -->
           <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-sand/70">
             <button id="btn-today-download" onclick="downloadCurrentLesson()" class="min-h-[40px] text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 px-3 py-2 rounded-xl transition-colors">
@@ -752,7 +760,8 @@
         sefer: item.sefer || (item.title ? String(item.title).split(' ')[0] : 'Nach'),
         title: item.title || `Lesson ${i + 1}`,
         sefariaRef: item.sefariaRef || '',
-        mp3Url: item.mp3Url || ''
+        mp3Url: item.mp3Url || '',
+        ...(item.latest ? { latest: true } : {})
       }));
     }
 
@@ -780,12 +789,14 @@
 
         // Preserve any custom MP3 URLs manually edited by the user
         const manualMp3Map = new Map(state.catalog.filter(l => l.mp3Url).map(l => [l.id, l.mp3Url]));
+        // A learner on the program's newest lesson, already done, is caught up.
+        const wasCaughtUp = isCaughtUpAtPlace();
         const merged = remoteCatalog.map(item => ({
           ...item,
           mp3Url: item.mp3Url || manualMp3Map.get(item.id) || ''
         }));
 
-        const signature = list => JSON.stringify(list.map(l => [l.id, l.title, l.sefariaRef, l.mp3Url]));
+        const signature = list => JSON.stringify(list.map(l => [l.id, l.title, l.sefariaRef, l.mp3Url, !!l.latest]));
         if (!silent || !currentHasMp3 || signature(merged) !== signature(state.catalog)) {
           // A lesson whose id changed (for example a corrected pasuk range) keeps
           // its progress and saved audio: match old and new by the audio file.
@@ -837,7 +848,17 @@
           state.catalog = merged;
           state.currentLessonId = nextId || (merged.some(l => l.id === state.currentLessonId)
             ? state.currentLessonId : merged[0].id);
+          // A caught-up learner moves on to the lesson the site just added
+          // (not while a lesson is playing).
+          let newLesson = null;
+          if (wasCaughtUp && audioEl.paused) {
+            const at = merged.findIndex(l => l.id === state.currentLessonId), place = programPlaceIndex();
+            newLesson = at >= 0 && place > at
+              ? merged.slice(at + 1, place + 1).find(l => !state.completedIds.includes(l.id)) : null;
+            if (newLesson) state.currentLessonId = newLesson.id;
+          }
           saveCatalog();
+          if (newLesson) document.getElementById('lesson-complete-banner').classList.add('hidden');
           renderAll();
           const nowLesson = getCurrentLesson();
           if (!nowLesson || nowLesson.sefariaRef !== prevRef) loadCurrentLessonText();
@@ -849,7 +870,8 @@
           } else {
             loadAudioForCurrentLesson();
           }
-          showToast(`Synced ${merged.length} lessons from GitHub ✓`);
+          showToast(newLesson ? `New lesson added: ${newLesson.title}. It's on Today now ✓`
+            : `Synced ${merged.length} lessons from GitHub ✓`);
         }
         return true;
       } catch (e) {
@@ -1802,6 +1824,36 @@
       document.getElementById('lesson-complete-banner').classList.toggle('hidden', isDone);
     }
 
+    // Where the whole program is up to: the newest lesson of the sefer the site
+    // is still recording (the nightly lesson-list update marks it), else -1.
+    function programPlaceIndex() {
+      return state.catalog.findIndex(l => l.latest);
+    }
+
+    // True when Today is the program's newest lesson and everything up to it is done.
+    function isCaughtUpAtPlace() {
+      const place = state.catalog[programPlaceIndex()];
+      return !!place && place.id === state.currentLessonId && !lessonsToCatchUp().length;
+    }
+
+    function lessonsToCatchUp() {
+      const place = programPlaceIndex();
+      if (place < 0) return [];
+      const done = new Set(state.completedIds);
+      return state.catalog.slice(0, place + 1).filter(l => !done.has(l.id));
+    }
+
+    // For someone who has been learning along: everything up to the
+    // program's place is marked done and Today moves there.
+    function markCaughtUp() {
+      const place = state.catalog[programPlaceIndex()];
+      const left = lessonsToCatchUp();
+      if (!place || !left.length) return;
+      if (!confirm(`Mark all ${left.length.toLocaleString()} lessons up to ${place.title} as done? Use this if you've been learning along with the program. You can undo a sefer from the Index.`)) return;
+      setLessonsComplete(left.map(l => l.id), true);
+      showToast(`You're caught up ✓ Today is ${getCurrentLesson().title}`);
+    }
+
     // Marks many lessons done or not done at once (for catching up). It
     // doesn't touch the streak. If today's lesson is now done, Today moves on
     // to the next lesson that isn't.
@@ -1813,8 +1865,15 @@
       let moved = false;
       if (isDone && done.has(state.currentLessonId)) {
         const idx = state.catalog.findIndex(l => l.id === state.currentLessonId);
-        const next = state.catalog.slice(idx + 1).find(l => !done.has(l.id))
-          || state.catalog.find(l => !done.has(l.id));
+        // Up to the program's place, Today waits there for the next new lesson
+        // rather than running ahead into sefarim the site recorded out of order.
+        const place = programPlaceIndex();
+        const next = place >= 0 && idx <= place
+          ? (state.catalog.slice(idx + 1, place + 1).find(l => !done.has(l.id))
+            || state.catalog.slice(0, place + 1).find(l => !done.has(l.id))
+            || state.catalog[place])
+          : (state.catalog.slice(idx + 1).find(l => !done.has(l.id))
+            || state.catalog.find(l => !done.has(l.id)));
         if (next && next.id !== state.currentLessonId) {
           state.currentLessonId = next.id;
           moved = true;
@@ -1895,6 +1954,16 @@
     }
 
     function goToNextLesson() {
+      // From the program's place, Next goes back for anything skipped, or waits
+      // there for the next new lesson rather than running into later sefarim.
+      const place = programPlaceIndex();
+      if (place >= 0 && state.catalog[place].id === state.currentLessonId) {
+        const skipped = lessonsToCatchUp().find(l => l.id !== state.currentLessonId);
+        if (skipped) { selectLesson(skipped.id); return; }
+        document.getElementById('lesson-complete-banner').classList.add('hidden');
+        showToast("You're caught up ✓ The next lesson will show up here when the site adds it.", 4000);
+        return;
+      }
       const idx = state.catalog.findIndex(l => l.id === state.currentLessonId);
       if (idx >= 0 && idx < state.catalog.length - 1) {
         selectLesson(state.catalog[idx + 1].id);
@@ -2035,6 +2104,19 @@
         : 'min-h-[40px] text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 px-3 py-2 rounded-xl transition-colors';
 
       document.getElementById('btn-mark-earlier').classList.toggle('hidden', !earlierUndoneInSefer().length);
+
+      const place = state.catalog[programPlaceIndex()];
+      const left = lessonsToCatchUp().length;
+      document.getElementById('program-place').classList.toggle('hidden', !place);
+      if (place) {
+        document.getElementById('program-place-text').textContent = !left
+          ? `The program is up to ${place.title}. You're caught up ✓ New lessons show up here as the site adds them.`
+          : `The program is up to ${place.title}. ${left === 1 ? '1 lesson' : `${left.toLocaleString()} lessons`} until you're caught up${left > 7 ? ', at whatever pace works for you' : ''}.`;
+        const catchUp = document.getElementById('btn-catch-up');
+        catchUp.textContent = `Been learning along? Mark everything through ${place.title} as done`;
+        const onlyToday = left === 1 && lessonsToCatchUp()[0].id === lesson.id;
+        catchUp.classList.toggle('hidden', !left || onlyToday);
+      }
 
       renderReaderToolbar();
     }
