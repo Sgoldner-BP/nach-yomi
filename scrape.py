@@ -39,7 +39,9 @@ DELAY_SECONDS = 10           # the site's robots.txt asks for Crawl-delay: 10
 CATALOG_FILE = "nach_catalog.json"
 PAGES_FILE = "lesson_pages.json"   # what each lesson page said last time we read it
 REPORT_FILE = "scrape_report.txt"
-REFRESH_PER_RUN = 150        # older lesson pages re-read each run (about 25 minutes)
+# Older lesson pages re-read each run (150 is about 25 minutes). The daily
+# scheduled run reads fewer, so it stays short and light on the site.
+REFRESH_PER_RUN = int(os.environ.get("NACH_REFRESH_PER_RUN") or 150)
 TIME_BUDGET = 80 * 60        # stop reading pages after this many seconds
 REFRESH_MINUTES = 35         # re-read older pages only this long, so new lessons always get the rest
 START = time.time()
@@ -760,6 +762,7 @@ def main():
             warn(f"{book_info[slug][1]} isn't on the site's index; included its "
                  f"{len(b['links'])} lessons found in the sitemap")
 
+    unfinished = []  # sefarim whose recordings don't reach the end yet
     for bi, slug in enumerate(sorted(books, key=BOOK_ORDER.get)):
         _, display, sefaria_name, words = book_info[slug]
         counts = verse_counts(sefaria_name)
@@ -909,6 +912,7 @@ def main():
                  "sefariaRef": fmt_ref(sefaria_name, r), "mp3Url": clean_mp3(l["page"]["mp3s"][0])})
         if counts and prev and (prev[2], prev[3]) != (len(counts), counts[-1]):
             warn(f"{display}: last lesson ends at {prev[2]}:{prev[3]}, the sefer ends at {len(counts)}:{counts[-1]}")
+            unfinished.append(display)
 
     # A linked lesson page that wouldn't load would leave a hole, so don't save.
     # Pages only the sitemap lists are often not lessons; a few may fail.
@@ -919,6 +923,22 @@ def main():
     if bad or len(other) > 3:
         stop(f"{len(bad or other)} lesson pages wouldn't load (for example {(bad or other)[0]}), "
              "so lessons would be missing. Run it again later.")
+
+    # Where the program is up to: the newest lesson of the first sefer the site
+    # is still recording, or, between sefarim, the last lesson before the first
+    # sefer it hasn't started. The app counts how far each learner is from it.
+    place_sefer = unfinished[0] if unfinished else None
+    if not place_sefer:
+        recorded = {c["sefer"] for c in catalog if c["sefariaRef"]}
+        has = [slug for slug, display, *_ in BOOKS if display in recorded]
+        missing = [slug for slug, *_ in BOOKS if slug not in has]
+        before = [slug for slug in has if missing and BOOK_ORDER[slug] < BOOK_ORDER[missing[0]]]
+        if before:
+            place_sefer = book_info[max(before, key=BOOK_ORDER.get)][1]
+    place = [c for c in catalog if c["sefer"] == place_sefer and c["sefariaRef"]]
+    if place:
+        place[-1]["latest"] = True
+        print(f"The program is up to {place[-1]['title']}")
 
     lessons_only = [c for c in catalog if c["sefariaRef"]]
     print(f"\n{len(catalog)} entries ({len(lessons_only)} lessons, {len(catalog) - len(lessons_only)} introductions)")
