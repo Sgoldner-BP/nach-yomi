@@ -413,8 +413,22 @@ def identify_book(*texts):
     return best[0] if best else None
 
 
+# If 2mishnasaday.com can't be reached at all, wait this many minutes and try
+# again, up to INDEX_WAIT_ROUNDS times, before giving up. A short outage then
+# passes without a failed run; a long one still fails, and the app keeps its list.
+INDEX_WAIT_MINUTES = 5
+INDEX_WAIT_ROUNDS = 2
+
+
 def read_index():
     html, final = fetch(INDEX_URL)
+    for round_ in range(INDEX_WAIT_ROUNDS):
+        if html or final == "missing" or HTML_CACHE:
+            break
+        print(f"Couldn't read the Nach index page; waiting {INDEX_WAIT_MINUTES} minutes "
+              f"and trying again ({round_ + 1} of {INDEX_WAIT_ROUNDS})", flush=True)
+        time.sleep(INDEX_WAIT_MINUTES * 60)
+        html, final = fetch(INDEX_URL)
     if not html:
         stop("couldn't load the Nach index page. Try again later.")
     soup = BeautifulSoup(html, "html.parser")
