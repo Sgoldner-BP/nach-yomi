@@ -342,8 +342,8 @@
         <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-4">
           <div>
             <h3 class="text-sm font-bold text-ink">Daily Calendar Reminder</h3>
-            <p class="text-xs text-muted mt-1 leading-relaxed">
-              Put a daily event in your calendar so you never miss your 6–7 minute shiur. Works with Google Calendar, Apple Calendar and Outlook.
+            <p id="reminder-intro" class="text-xs text-muted mt-1 leading-relaxed">
+              Add a recurring daily event to your calendar so you never miss your 6–7 minute shiur.
             </p>
           </div>
 
@@ -2650,6 +2650,8 @@
     function setupReminderCard() {
       const on = !!REMINDER_URL;
       document.getElementById('reminder-email-box').classList.toggle('hidden', !on);
+      if (on) document.getElementById('reminder-intro').textContent =
+        'Put a daily event in your calendar so you never miss your 6–7 minute shiur. Works with Google Calendar, Apple Calendar and Outlook.';
       document.getElementById('reminder-file-label').textContent = on
         ? 'Or download a calendar file instead'
         : 'Add Daily Event to Your Calendar (file)';
