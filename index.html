@@ -342,8 +342,8 @@
         <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-4">
           <div>
             <h3 class="text-sm font-bold text-ink">Daily Calendar Reminder</h3>
-            <p class="text-xs text-muted mt-1 leading-relaxed">
-              Put a daily event in your calendar so you never miss your 6–7 minute shiur. Works with Google Calendar, Apple Calendar and Outlook.
+            <p id="reminder-intro" class="text-xs text-muted mt-1 leading-relaxed">
+              Add a recurring daily event to your calendar so you never miss your 6–7 minute shiur.
             </p>
           </div>
 
@@ -369,7 +369,7 @@
               <span id="reminder-send-label">Email me the daily reminder</span>
             </button>
             <p id="reminder-send-status" class="hidden text-xs leading-relaxed" role="status" aria-live="polite"></p>
-            <p class="text-[11px] text-muted leading-relaxed">You'll get a calendar invitation. Tap Yes in it and the reminder repeats every day at your time. Your email is only used to send this reminder.</p>
+            <p class="text-[11px] text-muted leading-relaxed">You'll get a calendar invitation. Tap Yes (or Accept) in it and the reminder repeats every day at your time. Your email is only used to send this reminder, and it's removed after the reminder ends.</p>
           </div>
 
           <button id="reminder-file-btn" onclick="downloadICS()" class="w-full min-h-[44px] bg-brandSoft hover:bg-sky-100/80 text-brand font-semibold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
@@ -2626,9 +2626,12 @@
      * 8. SCHEDULE (.ICS APPLE CALENDAR) & JSON CATALOG IMPORT
      *************************************************************************/
     function saveReminderSettings() {
+      const before = state.settings.reminderTime + '/' + state.settings.reminderDuration;
       state.settings.reminderTime = document.getElementById('reminder-time').value || '08:00';
       state.settings.reminderDuration = parseInt(document.getElementById('reminder-duration').value, 10) || 10;
       saveState();
+      if (REMINDER_URL && state.settings.reminderUntil && before !== state.settings.reminderTime + '/' + state.settings.reminderDuration)
+        setReminderStatus('Send a new reminder to use the new time. It replaces the old one.', false);
     }
 
     // Emailed calendar invitation: a small Google Apps Script (in Sam's Google account) makes one daily event with the
@@ -2650,6 +2653,10 @@
     function setupReminderCard() {
       const on = !!REMINDER_URL;
       document.getElementById('reminder-email-box').classList.toggle('hidden', !on);
+      if (!on) document.getElementById('reminder-file-btn').className =
+        'w-full min-h-[48px] bg-brand hover:bg-brandDark text-white font-semibold text-sm py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2';
+      if (on) document.getElementById('reminder-intro').textContent =
+        'Put a daily event in your calendar so you never miss your 6–7 minute shiur. Works with Google Calendar, Apple Calendar and Outlook.';
       document.getElementById('reminder-file-label').textContent = on
         ? 'Or download a calendar file instead'
         : 'Add Daily Event to Your Calendar (file)';
@@ -2658,9 +2665,10 @@
       const until = state.settings.reminderUntil;
       if (until) {
         document.getElementById('reminder-send-label').textContent = 'Send a new reminder';
-        const today = new Date().toISOString().slice(0, 10);
-        if (until === 'never') setReminderStatus('Your daily reminder was sent. Send a new one if you change the time.', true);
-        else if (until >= today) setReminderStatus(`Your daily reminder runs through ${niceDate(until)}. Send a new one if you change the time.`, true);
+        const t = new Date(), pad = (n) => String(n).padStart(2, '0');
+        const today = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+        if (until === 'never') setReminderStatus('Your daily reminder was sent. A new one replaces it if you change the time.', true);
+        else if (until >= today) setReminderStatus(`Your daily reminder runs through ${niceDate(until)}. A new one replaces it if you change the time.`, true);
         else setReminderStatus(`Your daily reminder ended on ${niceDate(until)}. Send a new one to keep it going.`, false);
       }
     }
@@ -2695,7 +2703,7 @@
           state.settings.reminderUntil = data.until || 'never';
           saveState();
           label.textContent = 'Send a new reminder';
-          setReminderStatus(`Sent. Look for a calendar invitation at ${email} (check spam too) and tap Yes to add it.` +
+          setReminderStatus(`Sent. Look for a calendar invitation at ${email} (check spam too) and tap Yes or Accept to add it.` +
             (data.until ? ` It repeats every day through ${niceDate(data.until)}.` : ''), true);
           return;
         }
