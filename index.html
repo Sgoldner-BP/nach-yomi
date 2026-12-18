@@ -338,12 +338,12 @@
           <button type="button" onclick="startTour()" class="flex-none min-h-[40px] text-xs font-semibold text-brand bg-brandSoft hover:bg-sky-100/80 px-3 py-2 rounded-xl">Show the tour again</button>
         </div>
 
-        <!-- Apple Calendar (.ics) Card -->
+        <!-- Daily calendar reminder card: emailed invitation (any calendar), with the calendar file as a backup -->
         <div class="bg-card rounded-2xl p-4 shadow-sm border border-sand space-y-4">
           <div>
-            <h3 class="text-sm font-bold text-ink">Apple Calendar Daily Reminder</h3>
-            <p class="text-xs text-muted mt-1 leading-relaxed">
-              Add a recurring daily event to your iPhone Calendar with a built-in alert so you never miss your 6–7 minute shiur.
+            <h3 class="text-sm font-bold text-ink">Daily Calendar Reminder</h3>
+            <p id="reminder-intro" class="text-xs text-muted mt-1 leading-relaxed">
+              Add a recurring daily event to your calendar so you never miss your 6–7 minute shiur.
             </p>
           </div>
 
@@ -362,9 +362,18 @@
             </div>
           </div>
 
-          <button onclick="downloadICS()" class="w-full min-h-[48px] bg-brand hover:bg-brandDark text-white font-semibold text-sm py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2">
-            <span>📅</span>
-            <span>Add Daily Event to Apple Calendar (.ics)</span>
+          <div id="reminder-email-box" class="hidden space-y-2">
+            <label for="reminder-email" class="block text-xs font-semibold text-muted">Your email</label>
+            <input id="reminder-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@example.com" class="w-full min-h-[44px] rounded-xl border border-sand px-3 py-2 text-sm font-medium bg-paper focus:outline-none focus:ring-2 focus:ring-brand" />
+            <button id="reminder-send-btn" type="button" onclick="sendReminderInvite()" class="w-full min-h-[48px] bg-brand hover:bg-brandDark disabled:opacity-60 text-white font-semibold text-sm py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2">
+              <span id="reminder-send-label">Email me the daily reminder</span>
+            </button>
+            <p id="reminder-send-status" class="hidden text-xs leading-relaxed" role="status" aria-live="polite"></p>
+            <p class="text-[11px] text-muted leading-relaxed">You'll get a calendar invitation. Tap Yes (or Accept) in it and the reminder repeats every day at your time. Your email is only used to send this reminder, and it's removed after the reminder ends.</p>
+          </div>
+
+          <button id="reminder-file-btn" onclick="downloadICS()" class="w-full min-h-[44px] bg-brandSoft hover:bg-sky-100/80 text-brand font-semibold text-sm py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2">
+            <span id="reminder-file-label">Download a calendar file instead</span>
           </button>
         </div>
 
@@ -696,6 +705,8 @@
               fontSize: savedSettings.fontSize || 21,
               reminderTime: savedSettings.reminderTime || '08:00',
               reminderDuration: savedSettings.reminderDuration || 10,
+              reminderEmail: typeof savedSettings.reminderEmail === 'string' ? savedSettings.reminderEmail : '',
+              reminderUntil: typeof savedSettings.reminderUntil === 'string' ? savedSettings.reminderUntil : '',
               playbackSpeedIndex: Number.isInteger(savedSettings.playbackSpeedIndex) ? savedSettings.playbackSpeedIndex : 0,
               autoSaveAhead: savedSettings.autoSaveAhead !== false
             }
@@ -717,6 +728,8 @@
           fontSize: 21,
           reminderTime: '08:00',
           reminderDuration: 10,
+          reminderEmail: '',
+          reminderUntil: '',
           playbackSpeedIndex: 0,
           autoSaveAhead: true
         }
@@ -2613,9 +2626,98 @@
      * 8. SCHEDULE (.ICS APPLE CALENDAR) & JSON CATALOG IMPORT
      *************************************************************************/
     function saveReminderSettings() {
+      const before = state.settings.reminderTime + '/' + state.settings.reminderDuration;
       state.settings.reminderTime = document.getElementById('reminder-time').value || '08:00';
       state.settings.reminderDuration = parseInt(document.getElementById('reminder-duration').value, 10) || 10;
       saveState();
+      if (REMINDER_URL && state.settings.reminderUntil && before !== state.settings.reminderTime + '/' + state.settings.reminderDuration)
+        setReminderStatus('Send a new reminder to use the new time. It replaces the old one.', 'note');
+    }
+
+    // Emailed calendar invitation: a small Google Apps Script (in Sam's Google account) makes one daily event with the
+    // person as the only guest, and Google sends its own invitation, so it works in Google, Apple and Outlook calendars.
+    // Leave REMINDER_URL empty and the card shows only the calendar file button.
+    const REMINDER_URL = '';
+
+    function niceDate(ymd) {
+      const d = new Date(ymd + 'T12:00:00');
+      return isNaN(d) ? ymd : d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+
+    function setReminderStatus(msg, ok) {
+      const el = document.getElementById('reminder-send-status');
+      el.textContent = msg;
+      el.className = 'text-xs leading-relaxed ' + (ok === 'note' ? 'text-muted' : ok ? 'text-emerald-700' : 'text-rose-700');
+    }
+
+    function setupReminderCard() {
+      const on = !!REMINDER_URL;
+      document.getElementById('reminder-email-box').classList.toggle('hidden', !on);
+      if (!on) document.getElementById('reminder-file-btn').className =
+        'w-full min-h-[48px] bg-brand hover:bg-brandDark text-white font-semibold text-sm py-3 rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2';
+      if (on) document.getElementById('reminder-intro').textContent =
+        'Put a daily event in your calendar so you never miss your 6–7 minute shiur. Works with Google Calendar, Apple Calendar and Outlook.';
+      document.getElementById('reminder-file-label').textContent = on
+        ? 'Or download a calendar file instead'
+        : 'Add Daily Event to Your Calendar (file)';
+      if (!on) return;
+      document.getElementById('reminder-email').value = state.settings.reminderEmail || '';
+      const until = state.settings.reminderUntil;
+      if (until) {
+        document.getElementById('reminder-send-label').textContent = 'Send a new reminder';
+        const t = new Date(), pad = (n) => String(n).padStart(2, '0');
+        const today = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+        if (until === 'never') setReminderStatus('Your daily reminder was sent. A new one replaces it if you change the time.', true);
+        else if (until >= today) setReminderStatus(`Your daily reminder runs through ${niceDate(until)}. A new one replaces it if you change the time.`, true);
+        else setReminderStatus(`Your daily reminder ended on ${niceDate(until)}. Send a new one to keep it going.`, false);
+      }
+    }
+
+    async function sendReminderInvite() {
+      saveReminderSettings();
+      const input = document.getElementById('reminder-email');
+      const email = input.value.trim();
+      if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i.test(email) || email.length > 120) {
+        setReminderStatus('Please check your email address.', false);
+        input.focus();
+        return;
+      }
+      if (!navigator.onLine) { setReminderStatus("You're offline. Connect to the internet and try again.", false); return; }
+      const btn = document.getElementById('reminder-send-btn');
+      const label = document.getElementById('reminder-send-label');
+      const before = label.textContent;
+      btn.disabled = true;
+      label.textContent = 'Sending…';
+      let tz = 'America/Chicago';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
+      try {
+        // text/plain keeps this a simple request, which Google's script address accepts from another site.
+        const res = await fetch(REMINDER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ email, time: state.settings.reminderTime, mins: state.settings.reminderDuration, tz })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          state.settings.reminderEmail = email;
+          state.settings.reminderUntil = data.until || 'never';
+          saveState();
+          label.textContent = 'Send a new reminder';
+          setReminderStatus(`Sent. Look for a calendar invitation at ${email} (check spam too) and tap Yes or Accept to add it.` +
+            (data.until ? ` It repeats every day through ${niceDate(data.until)}.` : ''), true);
+          return;
+        }
+        const why = data && data.error;
+        setReminderStatus(why === 'email' ? 'Please check your email address.'
+          : why === 'address' ? 'That address has had enough reminders for today. Please try again tomorrow.'
+          : why === 'busy' ? 'Too many reminders were sent today. Please try again tomorrow, or download the calendar file below.'
+          : "That didn't go through. Please try again, or download the calendar file below.", false);
+      } catch (e) {
+        setReminderStatus("That didn't go through. Please try again, or download the calendar file below.", false);
+      } finally {
+        btn.disabled = false;
+        if (label.textContent === 'Sending…') label.textContent = before;
+      }
     }
 
     function downloadICS() {
@@ -2678,7 +2780,7 @@
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      showToast('Calendar file downloaded! Tap to add to Apple Calendar.');
+      showToast('Calendar file downloaded. Open it to add the daily reminder.');
     }
 
     function importJsonCatalog() {
@@ -2835,6 +2937,7 @@
 
       document.getElementById('reminder-time').value = state.settings.reminderTime || '08:00';
       document.getElementById('reminder-duration').value = String(state.settings.reminderDuration || 10);
+      setupReminderCard();
       document.getElementById('btn-speed').textContent = `${PLAYBACK_SPEEDS[speedIndex]}x`;
 
       renderAll();
