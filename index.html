@@ -2631,7 +2631,7 @@
       state.settings.reminderDuration = parseInt(document.getElementById('reminder-duration').value, 10) || 10;
       saveState();
       if (REMINDER_URL && state.settings.reminderUntil && before !== state.settings.reminderTime + '/' + state.settings.reminderDuration)
-        setReminderStatus('Send a new reminder to use the new time. It replaces the old one.', false);
+        setReminderStatus('Send a new reminder to use the new time. It replaces the old one.', 'note');
     }
 
     // Emailed calendar invitation: a small Google Apps Script (in Sam's Google account) makes one daily event with the
@@ -2647,7 +2647,7 @@
     function setReminderStatus(msg, ok) {
       const el = document.getElementById('reminder-send-status');
       el.textContent = msg;
-      el.className = 'text-xs leading-relaxed ' + (ok ? 'text-emerald-700' : 'text-rose-700');
+      el.className = 'text-xs leading-relaxed ' + (ok === 'note' ? 'text-muted' : ok ? 'text-emerald-700' : 'text-rose-700');
     }
 
     function setupReminderCard() {
@@ -2709,6 +2709,7 @@
         }
         const why = data && data.error;
         setReminderStatus(why === 'email' ? 'Please check your email address.'
+          : why === 'address' ? 'That address has had enough reminders for today. Please try again tomorrow.'
           : why === 'busy' ? 'Too many reminders were sent today. Please try again tomorrow, or download the calendar file below.'
           : "That didn't go through. Please try again, or download the calendar file below.", false);
       } catch (e) {
