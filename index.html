@@ -59,6 +59,20 @@
       overflow: hidden;
     }
 
+    /* On an iPhone, two quick taps in the same spot (rewind, rewind) count as a
+       double tap, and iOS then zooms or slides the whole page, which carries the
+       bottom menu up and leaves taps landing in the wrong place. "manipulation"
+       turns off only the double tap; scrolling and pinching still work. It is set
+       on everything because a scrolling area doesn't pass it down. */
+    * {
+      touch-action: manipulation;
+    }
+    /* Quick taps on the controls shouldn't select their labels either. */
+    button, nav, #sticky-player {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     /* Full dynamic viewport height for iOS Safari */
     #app {
       height: 100vh;
@@ -2922,6 +2936,45 @@
       document.getElementById('tour-card').classList.add('hidden');
       document.getElementById('toast').style.top = '';
       if (wasOn) switchTab('today');
+    }
+
+    /*************************************************************************
+     * 8c. KEEP THE SCREEN IN PLACE
+     * Only the middle of the app scrolls. If iOS slides the whole page anyway
+     * (a double tap, or a keyboard that has just closed), put it back.
+     *************************************************************************/
+    let settleTimer = 0;
+
+    function isTyping() {
+      const el = document.activeElement;
+      return !!el && el.matches('textarea, select, input:not([type="range"]):not([type="checkbox"]):not([type="file"])');
+    }
+
+    function settleScreen() {
+      const view = window.visualViewport;
+      // Leave it alone while the keyboard is up or the person has pinched in.
+      if (isTyping() || (view && view.scale > 1.01)) return;
+      const shell = document.getElementById('app');
+      if (shell.scrollTop || shell.scrollLeft) shell.scrollTo(0, 0);
+      if (document.body.scrollTop || document.body.scrollLeft) document.body.scrollTo(0, 0);
+      if (window.scrollX || window.scrollY || (view && (view.offsetTop || view.offsetLeft))) window.scrollTo(0, 0);
+    }
+
+    function settleSoon() {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settleScreen, 150);
+    }
+
+    window.addEventListener('scroll', settleSoon, { passive: true });
+    window.addEventListener('pageshow', settleSoon);
+    document.body.addEventListener('scroll', settleSoon, { passive: true });
+    document.getElementById('app').addEventListener('scroll', settleSoon, { passive: true });
+    document.addEventListener('touchend', settleSoon, { passive: true });
+    document.addEventListener('focusout', settleSoon);
+    document.addEventListener('visibilitychange', settleSoon);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('scroll', settleSoon);
+      window.visualViewport.addEventListener('resize', settleSoon);
     }
 
     /*************************************************************************
