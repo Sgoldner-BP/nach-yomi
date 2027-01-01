@@ -59,9 +59,10 @@
       overflow: hidden;
     }
 
-    /* On an iPhone, two quick taps in the same spot (rewind, rewind) count as a
-       double tap, and iOS then zooms or slides the whole page, which carries the
-       bottom menu up and leaves taps landing in the wrong place. "manipulation"
+    /* On an iPhone, two quick taps in the same spot (rewind, rewind) can count as a
+       double tap, and iOS may then zoom or slide the whole page. That is the most
+       likely reason the bottom menu slid up and taps stopped working (Jan 2027;
+       not reproduced off a real iPhone). "manipulation"
        turns off only the double tap; scrolling and pinching still work. It is set
        on everything because a scrolling area doesn't pass it down. */
     * {
